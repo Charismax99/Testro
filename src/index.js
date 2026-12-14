@@ -394,3 +394,62 @@ export function scanSite(inputDir, options = {}) {
     findings,
   };
 }
+
+const FIX_HINTS = {
+  "exposed-file": "Remove it from the publish folder, or block it on the server.",
+  "exposed-git": "Do not deploy the repository folder as-is; publish only the built site files.",
+  "blocked-domain": "Remove or replace this outbound link before publishing.",
+  "blocked-term": "Remove this term from the page before publishing.",
+  "broken-internal-link": "Fix the link target, or add the missing page.",
+  "bad-link": "Check this link; it does not look like a valid URL.",
+  "missing-lang": 'Add a lang attribute to the <html> tag, for example lang="en" or lang="ar".',
+  "rtl-dir": 'Set dir="rtl" on the <html> tag for right-to-left languages.',
+  "missing-canonical": "Add a canonical link with the page's public URL.",
+  "relative-canonical": "Use the full public URL in the canonical link.",
+  "canonical-host": "Point the canonical link at your own site host.",
+  "duplicate-canonical": "Give each page its own canonical URL, or remove the duplicate page.",
+  "hreflang-self": "Add an hreflang alternate that points to this page itself.",
+  "hreflang-missing-target": "Fix the hreflang target, or add the missing language page.",
+  "hreflang-not-reciprocal": "Add the matching hreflang link back on the other page.",
+  "mixed-content": "Load this asset over https instead of http.",
+  "missing-sitemap": "Add a sitemap.xml to the publish folder.",
+  "sitemap-bad-url": "Fix this sitemap entry to a valid absolute URL.",
+  "sitemap-host": "Use your own site host in every sitemap URL.",
+  "sitemap-missing-page": "Remove the entry, or add the missing page.",
+  "robots-sitemap-host": "Point robots.txt at the sitemap on your own host.",
+  "feed-host": "Use your own site host in feed links.",
+};
+
+export function formatReport(report) {
+  const lines = [];
+  lines.push("Testro publish check");
+  lines.push("====================");
+  lines.push("");
+  if (report.findings.length === 0) {
+    lines.push(`Result: OK. ${report.pagesScanned} page(s) checked, nothing to fix before publishing.`);
+    return lines.join("\n");
+  }
+  lines.push(`Result: ${report.errors} error(s), ${report.warnings} warning(s) in ${report.pagesScanned} page(s).`);
+  lines.push("Errors must be fixed before publishing. Warnings should be reviewed.");
+  for (const level of ["error", "warning"]) {
+    const group = report.findings.filter((finding) => finding.level === level);
+    if (group.length === 0) continue;
+    lines.push("");
+    lines.push(level === "error" ? `ERRORS (${group.length})` : `WARNINGS (${group.length})`);
+    lines.push(level === "error" ? "--------" : "----------");
+    let currentFile = null;
+    for (const finding of group) {
+      if (finding.file !== currentFile) {
+        currentFile = finding.file;
+        lines.push("");
+        lines.push(currentFile);
+      }
+      lines.push(`  [${finding.code}] ${finding.message}`);
+      const hint = FIX_HINTS[finding.code];
+      if (hint) lines.push(`  Fix: ${hint}`);
+    }
+  }
+  lines.push("");
+  lines.push(`Summary: ${report.errors} error(s), ${report.warnings} warning(s), ${report.pagesScanned} page(s) checked.`);
+  return lines.join("\n");
+}
