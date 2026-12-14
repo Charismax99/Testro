@@ -53,83 +53,119 @@ npm run check:example
 
 ## ✅ Check your own project
 
-Open a terminal in your project. Choose the command based on what you want
-to verify. Each command runs Testro directly from GitHub.
+> [!TIP]
+> Open a terminal in your publish folder. Choose the full folder scan or the
+> Git-tracked scan below. Both reports start with `Testro publish check`.
 
-### Check a publish folder before uploading it
+### 📂 Full folder scan
 
-Use this when the current folder contains the files you plan to deploy.
-Replace the dot with a path such as `./dist` if your build is in a separate folder.
-The report starts with `Testro publish check`.
+Use this to check the contents of your publish folder before uploading it.
+The dot means the current folder. Replace it with `./dist` or another build
+folder when that's what you deploy.
+
+**Show the report in your terminal**
 
 ```bash
 npx --yes github:Charismax99/Testro .
 ```
 
-If Hostinger or another provider deploys the Git repository root directly,
-pass `--git-tracked` to limit this check to files Git tracks.
+<details>
+<summary><b>💾 Save the full folder scan to a file</b></summary>
+
+**PowerShell**
+
+```powershell
+npx.cmd --yes github:Charismax99/Testro . | Out-File -Encoding utf8 testro-report.txt
+```
+
+**macOS or Linux**
+
+```bash
+npx --yes github:Charismax99/Testro . > testro-report.txt
+```
+
+</details>
+
+### 🌿 Git-tracked files only
+
+Use this when Hostinger or another provider deploys the repository root from Git.
+`--git-tracked` limits the scan to tracked files and skips local drafts and
+temporary files that Git hasn't picked up.
+
+**Show the report in your terminal**
 
 ```bash
 npx --yes github:Charismax99/Testro . --git-tracked
 ```
 
-### Inventory the project and check its build
+<details>
+<summary><b>💾 Save the Git-tracked scan to a file</b></summary>
 
-Run this from the project root and point `--publish` at your built folder.
-The report starts with `Testro project check`.
+**PowerShell**
 
-```bash
-npx --yes github:Charismax99/Testro project . --publish dist
+```powershell
+npx.cmd --yes github:Charismax99/Testro . --git-tracked | Out-File -Encoding utf8 testro-report.txt
 ```
 
-### Check a site that's already live
+**macOS or Linux**
 
-Replace the URL with your published site. The report starts with
+```bash
+npx --yes github:Charismax99/Testro . --git-tracked > testro-report.txt
+```
+
+</details>
+
+Errors come first, followed by warnings. To save machine-readable output with
+either command, add `--json` before the pipe or redirect and use a `.json`
+filename.
+
+## 🌐 Check the live site after deployment
+
+Replace the example URL with your site's address. The report starts with
 `Testro live check`.
 
 ```bash
 npx --yes github:Charismax99/Testro live https://example.com/
 ```
 
-### Compare local files with what the live server returns
-
-Run this from the Git repository root if your host deploys that root directly.
-The report starts with `Testro compare check` and shows HTTP statuses
-for the internal files found in the publish scope. A `403` means the server
-denied that request. The local publish check assesses supported
-`.htaccess` rules from disk.
+To check whether your local files are reachable on the live site, run this from
+the repository root. The report starts with `Testro compare check` and lists
+HTTP statuses for internal files. A `403` means the server denied that request.
 
 ```bash
 npx --yes github:Charismax99/Testro compare . https://example.com/ --git-tracked
 ```
 
-If you deploy a build folder, use `--publish dist` and leave out
-`--git-tracked` unless Git tracks the built files. To verify file hashes,
-run the comparison with the path of your published SHA-256 manifest.
+<details>
+<summary><b>Compare a build folder or verify file hashes</b></summary>
+
+For a separate build folder, use `--publish dist`. Include `--git-tracked`
+only when Git tracks the built files.
+
+```bash
+npx --yes github:Charismax99/Testro compare . https://example.com/ --publish dist
+```
+
+To verify SHA-256 hashes, add your site's manifest path. This example uses
+a Git-tracked publish folder.
 
 ```bash
 npx --yes github:Charismax99/Testro compare . https://example.com/ --git-tracked --manifest /app-ui.json
 ```
 
-If your app includes the manifest version in its asset requests, add
-`--manifest-query ui` or replace `ui` with the parameter it uses.
+If asset requests include the manifest version as a query parameter, add
+`--manifest-query ui` or replace `ui` with the parameter your app uses.
 
-> [!TIP]
-> On Windows PowerShell, you can use `npx.cmd` in place of `npx`.
+</details>
 
-> [!IMPORTANT]
-> **Errors** come first and must be fixed before publishing.
-> **Warnings** come after and should be reviewed.
-> Findings identify the file or URL and explain the problem. When a fix hint
-> is available, it appears below the finding.
+## Inventory your source and build folders
 
-### Save any report
+Run this from the project root. `--publish` identifies the built folder, and
+the report starts with `Testro project check`.
 
-- **PowerShell** — Append `| Out-File -Encoding utf8 testro-report.txt` to your command.
-- **macOS or Linux** — Append `> testro-report.txt` to your command.
-
-For a JSON report, add `--json` before the pipe or redirect and use a
-`.json` filename.
+```bash
+npx --yes github:Charismax99/Testro project . --publish dist
+```
 
 ## Project and live audit details
 
