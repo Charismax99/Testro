@@ -91,7 +91,7 @@ filename.
 
 ---
 
-## 🌐 Check the live site after deployment
+### 🌐 Check the live site after deployment
 
 ### Check public pages and assets
 
