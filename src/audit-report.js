@@ -12,7 +12,7 @@ export function formatAudit(report) {
   if (report.coverage.project) lines.push(coverageLine("Project", report.coverage.project));
   if (report.coverage.publish) lines.push(coverageLine("Publish", report.coverage.publish));
   const http = report.coverage.live ?? (report.mode === "live" ? report.coverage : null);
-  if (http) {
+  if (http && !report.internalFiles?.length) {
     lines.push("HTTP: " + http.requests + "/" + http.maxRequests + " requests, " + http.bytesRead
       + " bytes read, " + http.skipped + " limited/out-of-scope requests, " + http.externalSkipped
       + " external references skipped, " + (http.pageLimitSkipped + http.queueLimitSkipped) + " skipped by crawl limits.");
@@ -29,14 +29,36 @@ export function formatAudit(report) {
     }
   }
   if (report.internalFiles?.length) {
-    lines.push("", "COMMON INTERNAL PATHS (" + report.internalFiles.length + " checked)");
-    for (const item of report.internalFiles) {
-      lines.push(item.path + " — " + item.access + " (HTTP " + (item.evidence.status ?? "unavailable") + ")");
+    const groups = [
+      ["public", "PUBLIC FILES"], ["restricted", "RESTRICTED PATHS"],
+      ["unavailable", "UNAVAILABLE PATHS"], ["fallback", "FALLBACK RESPONSES"],
+      ["unverified", "UNVERIFIED PATHS"],
+    ];
+    for (const [state, title] of groups) {
+      const items = report.internalFiles.filter((item) => item.access === state);
+      if (!items.length) continue;
+      lines.push("", "────────────────────────────────", title + " — " + items.length, "");
+      for (const item of items) {
+        lines.push("  HTTP " + (item.evidence.status ?? "unknown") + "  " + item.path);
+        if (item.evidence.reason) lines.push("    " + item.evidence.reason);
+      }
+      if (state === "public") lines.push("", "  Action: Review these files and restrict access where needed.");
     }
-    lines.push("Coverage uses a fixed list of common paths. Other internal filenames may exist.");
+    lines.push("", "────────────────────────────────", "SCAN COVERAGE", "",
+      "  Pages checked       " + report.pagesScanned,
+      "  Linked URLs checked " + report.filesScanned,
+      "  Internal paths      " + report.internalFiles.length,
+      "  HTTP requests       " + http.requests + " / " + http.maxRequests,
+      "  Downloaded          " + (http.bytesRead / 1048576).toFixed(1) + " MiB",
+      "  External skipped    " + http.externalSkipped,
+      "  Limited requests    " + http.skipped,
+      "  Crawl-limit skipped " + (http.pageLimitSkipped + http.queueLimitSkipped),
+      "", "  Internal checks use a fixed list of common paths.");
   }
   for (const level of ["error", "warning"]) {
-    const findings = report.findings.filter((finding) => finding.level === level);
+    const groupedCodes = report.internalFiles?.length
+      ? new Set(["live-internal-file", "live-internal-unverified"]) : new Set();
+    const findings = report.findings.filter((finding) => finding.level === level && !groupedCodes.has(finding.code));
     if (!findings.length) continue;
     lines.push("", level.toUpperCase() + "S");
     for (const finding of findings) {

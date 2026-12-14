@@ -8,6 +8,7 @@ import test from "node:test";
 import { compareDeployment, verifyManifest } from "../src/deploy-checks.js";
 import { liveReader, scanLive } from "../src/live-checks.js";
 import { compareReports, scanProject } from "../src/project.js";
+import { formatAudit } from "../src/audit-report.js";
 
 const digest = (value) => createHash("sha256").update(value).digest("hex");
 const html = (body = "") => '<!doctype html><html lang="en"><head><title>Test</title></head><body>' + body + "</body></html>";
@@ -176,6 +177,12 @@ test("live probes expose internal content and distinguish blocked, missing and f
   assert.equal(states["/README.md"], "fallback");
   assert.equal(states["/package.json"], "unavailable");
   assert.deepEqual(report.findings.filter((item) => item.code === "live-internal-file").map((item) => item.file), ["/.gitignore"]);
+  const output = formatAudit(report);
+  assert.ok(output.indexOf("PUBLIC FILES") < output.indexOf("RESTRICTED PATHS"));
+  assert.ok(output.includes("UNAVAILABLE PATHS"));
+  assert.ok(output.includes("FALLBACK RESPONSES"));
+  assert.equal(output.split("/.gitignore").length - 1, 1);
+  assert.ok(output.includes("SCAN COVERAGE"));
 });
 
 test("request and response limits are visible in the result", async (t) => {
