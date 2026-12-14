@@ -95,7 +95,9 @@ npx --yes github:Charismax99/Testro live https://example.com/
 
 Run this from the Git repository root if your host deploys that root directly.
 The report starts with `Testro compare check` and shows HTTP statuses
-for the internal files found in the publish scope.
+for the internal files found in the publish scope. A `403` means the server
+denied that request. The local publish check assesses supported
+`.htaccess` rules from disk.
 
 ```bash
 npx --yes github:Charismax99/Testro compare . https://example.com/ --git-tracked
@@ -114,7 +116,6 @@ If your app includes the manifest version in its asset requests, add
 
 > [!TIP]
 > On Windows PowerShell, you can use `npx.cmd` in place of `npx`.
-> Use `--json` to export the report as JSON.
 
 > [!IMPORTANT]
 > **Errors** come first and must be fixed before publishing.
@@ -122,61 +123,13 @@ If your app includes the manifest version in its asset requests, add
 > Findings identify the file or URL and explain the problem. When a fix hint
 > is available, it appears below the finding.
 
-<details>
-<summary><b>💾 Save the report to a file (full folder scan)</b></summary>
+### Save any report
 
-Save the local publish report when the folder contains what you intend to
-publish. Files in temporary folders such as `.tmp` can also be scanned if
-they're inside that folder.
+- **PowerShell** — Append `| Out-File -Encoding utf8 testro-report.txt` to your command.
+- **macOS or Linux** — Append `> testro-report.txt` to your command.
 
-PowerShell:
-
-```powershell
-npx.cmd --yes github:Charismax99/Testro . | Out-File -Encoding utf8 testro-report.txt
-```
-
-macOS or Linux:
-
-```bash
-npx --yes github:Charismax99/Testro . > testro-report.txt
-```
-
-That creates `testro-report.txt` in the folder you ran the command from.
-
-</details>
-
-<details>
-<summary><b>🌿 Only check Git-tracked files in the publish folder</b></summary>
-
-Use this when the repository root is also the publish folder.
-`--git-tracked` checks **only files Git tracks**, so local junk that
-never gets committed, like `.tmp` build folders and preview pages,
-stays out of the publish check.
-
-```bash
-npx --yes github:Charismax99/Testro . --git-tracked
-```
-
-Save that report to a file on PowerShell:
-
-```powershell
-npx.cmd --yes github:Charismax99/Testro . --git-tracked | Out-File -Encoding utf8 testro-report.txt
-```
-
-</details>
-
-<details>
-<summary><b>🛡️ Files your server already blocks</b></summary>
-
-Testro reads selected `.htaccess` files in the publish folder and its
-subdirectories for common Apache deny shapes
-(`<Files>` / `<FilesMatch>` with `Require all denied` or `Deny from all`,
-`RedirectMatch 403`, and simple enabled `RewriteRule ... [F]` rules).
-Local checks explain potential exposure, while `compare` verifies the response
-from the actual host. Rules with conditions or unsupported overrides can be
-reported as uncertain.
-
-</details>
+For a JSON report, add `--json` before the pipe or redirect and use a
+`.json` filename.
 
 ## Project and live audit details
 
@@ -202,6 +155,11 @@ reported as uncertain.
   Access restrictions, missing files, fallback pages, and inconclusive
   responses have distinct outcomes. Run comparisons against deployments you
   are authorized to audit.
+- Local access checks read selected `.htaccess` files in the publish folder
+  and its subdirectories. Supported patterns include `<Files>` and
+  `<FilesMatch>` with a deny directive, `RedirectMatch 403`, and simple enabled
+  `RewriteRule ... [F]` rules. Conditional rules or unsupported overrides can
+  be reported as uncertain.
 - The optional manifest format is `{"files":{"assets/main.css":"<64 hex SHA-256 digits>"}}`.
   Each entry can also be an object with `sha256`. Include a SHA-256 `version`
   and use `--manifest-query ui` when versioned requests require `?ui=<version>`.
