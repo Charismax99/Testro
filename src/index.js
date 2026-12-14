@@ -4,6 +4,12 @@ import path from "node:path";
 
 const DEFAULT_IGNORE = new Set(["node_modules", ".next", ".turbo", "coverage"]);
 
+const EXPOSED_PATH_RULES = [
+  { test: (rel) => rel === ".gitignore" || rel === ".gitattributes", level: "warning", label: "Git config file" },
+  { test: (rel) => rel.startsWith(".github/"), level: "warning", label: "GitHub config file" },
+  { test: (rel) => /^tools\/.*\.(mjs|cjs|js|sh|py)$/i.test(rel), level: "warning", label: "build or test script" },
+];
+
 const EXPOSED_RULES = [
   { test: (name) => name === ".env" || name.startsWith(".env."), level: "error", label: "environment file" },
   { test: (name) => /\.(pem|key|p12|pfx)$/i.test(name), level: "error", label: "key or certificate file" },
@@ -227,6 +233,13 @@ export function scanSite(inputDir, options = {}) {
   for (const file of files) {
     if (isBlocked(file.rel)) continue;
     const name = path.basename(file.rel);
+    for (const rule of EXPOSED_PATH_RULES) {
+      if (rule.test(file.rel)) {
+        add(rule.level, "exposed-file", file.rel,
+          `This ${rule.label} will be publicly reachable if the folder is deployed as-is.`);
+        break;
+      }
+    }
     for (const rule of EXPOSED_RULES) {
       if (rule.test(name)) {
         add(rule.level, "exposed-file", file.rel,
