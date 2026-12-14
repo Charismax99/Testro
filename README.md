@@ -23,6 +23,8 @@ want to check. `npx` runs Testro from the npm cache.
 | A build folder such as `dist` or `public` | Full folder scan |
 | The Git repository root directly, for example on Hostinger | Git-tracked files only |
 
+---
+
 ### 📂 Full folder scan
 
 Run this inside the publish folder. From the project root, replace `.`
@@ -50,6 +52,8 @@ npx --yes github:Charismax99/Testro . > testro-report.txt
 ```
 
 </details>
+
+---
 
 ### 🌿 Git-tracked files only
 
@@ -85,6 +89,8 @@ that count is for HTML pages. Warnings list findings that need review.
 For a JSON report, add `--json` before the pipe or redirect and use a `.json`
 filename.
 
+---
+
 ## 🌐 Check the live site after deployment
 
 ### Check public pages and assets
@@ -95,6 +101,8 @@ The report starts with `Testro live check`.
 ```bash
 npx --yes github:Charismax99/Testro live https://example.com/
 ```
+
+---
 
 ### Verify whether internal files are reachable
 
@@ -128,6 +136,8 @@ If asset requests include the manifest version as a query parameter, add
 
 </details>
 
+---
+
 ## Inventory source and build files
 
 Run this from the project root. `--publish` identifies the built folder, and
@@ -136,6 +146,8 @@ the report starts with `Testro project check`.
 ```bash
 npx --yes github:Charismax99/Testro project . --publish dist
 ```
+
+---
 
 ## Project and live audit details
 
@@ -206,6 +218,8 @@ AGENTS.md
 Summary: 1 error(s), 1 warning(s), 1 page(s) checked.
 ```
 
+---
+
 ## Configure it
 
 Put `testro.config.json` in the publish folder, or pass `--config`:
@@ -234,6 +248,8 @@ line. `--json` prints a machine-readable report, and `--fail-on warning`
 makes warnings fail the run too. Exit code is `1` when the check fails and
 `2` for usage or config errors, so it drops into CI as a publish gate.
 
+---
+
 ## GitHub Action
 
 Add the action after your build step. This example pins a commit that supports
@@ -257,6 +273,8 @@ For a post-deploy comparison, run the action after the new site is live:
     url: https://example.com/
 ```
 
+---
+
 ## What it checks
 
 - Exposed files in the publish folder: `.env` files, keys and certificates,
@@ -276,6 +294,8 @@ For a post-deploy comparison, run the action after the new site is live:
   sitemap line in `robots.txt`, and feed URLs on the wrong host.
 - `http://` links and assets on an `https://` site.
 
+---
+
 ## Run from a checkout
 
 From a local Testro checkout, run the included example or point the CLI at a
@@ -285,6 +305,8 @@ publish folder:
 npm run check:example
 node bin/testro.js /path/to/publish-folder
 ```
+
+---
 
 ## Use it as a library
 
@@ -296,6 +318,8 @@ const report = scanSite("dist", {
 });
 console.log(report.errors, report.warnings, report.findings);
 ```
+
+---
 
 ## License
 
