@@ -26,7 +26,7 @@ site, and it has no dependencies.
 Node 18 or newer.
 
 ```bash
-npx github:Charismax99/Testro path/to/your/publish-folder
+npx --yes github:Charismax99/Testro path/to/your/publish-folder
 ```
 
 Or clone it and run it directly:
@@ -55,7 +55,7 @@ npm run check:example
 Open a terminal inside the folder you are about to publish, then run:
 
 ```bash
-npx github:Charismax99/Testro .
+npx --yes github:Charismax99/Testro .
 ```
 
 The dot means "the folder I am in now". If your publish folder has a
@@ -70,13 +70,13 @@ To save the report to a file instead:
 PowerShell:
 
 ```powershell
-npx github:Charismax99/Testro . | Out-File -Encoding utf8 testro-report.txt
+npx --yes github:Charismax99/Testro . | Out-File -Encoding utf8 testro-report.txt
 ```
 
 macOS or Linux:
 
 ```bash
-npx github:Charismax99/Testro . > testro-report.txt
+npx --yes github:Charismax99/Testro . > testro-report.txt
 ```
 
 That creates `testro-report.txt` in the folder you ran the command from.
