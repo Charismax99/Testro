@@ -87,6 +87,11 @@ npx --yes github:Charismax99/Testro . > testro-report.txt
 
 That creates `testro-report.txt` in the folder you ran the command from.
 
+Files your server already blocks are not reported as exposed. Testro
+reads the root `.htaccess` for the common Apache deny shapes
+(`<Files>` / `<FilesMatch>` with `Require all denied` or `Deny from all`,
+`RedirectMatch 403`, and `RewriteRule ... [F]`).
+
 ### Repository root is the publish folder
 
 Add `--git-tracked` so local junk that never gets committed, like `.tmp`

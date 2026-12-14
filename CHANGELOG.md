@@ -7,6 +7,13 @@
   the old flat list was hard to read.
 - README usage instructions rewritten as numbered steps with a sample
   report.
+- Files already blocked in the root `.htaccess` (Files/FilesMatch deny,
+  RedirectMatch 403, RewriteRule [F]) are no longer reported as exposed.
+  Born from a real MinSo run: AGENTS.md was blocked on the server and
+  returned 403 live, but the report still warned about it.
+- `.gitignore`, `.github/` files and `tools/` build/test scripts are now
+  reported as exposed too. Born from a real SysEra check that found five
+  internal files still reachable.
 
 ## 0.2.0
 
