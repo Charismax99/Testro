@@ -1,6 +1,7 @@
 # Testro
 
-Check a static site folder before you publish it.
+Catch exposed files, broken links, and Arabic/English mistakes before
+you publish a static site.
 
 Testro was born from maintaining
 bilingual Arabic/English static sites on shared hosting, where the publish
@@ -219,13 +220,6 @@ const report = scanSite("dist", {
 });
 console.log(report.errors, report.warnings, report.findings);
 ```
-
-## بالعربي
-
-أداة صغيرة تفحص مجلد نشر الموقع الثابت قبل رفعه: ملفات مكشوفة لا يجب أن
-تصل إلى الويب، روابط أو أسماء منافسين في محتوى العميل، روابط داخلية
-مكسورة، صفحات عربية بدون `dir="rtl"`، وأخطاء `canonical` و`hreflang`
-وخريطة الموقع. تعمل محليا على المجلد المبني، ولا تتصل بالموقع الحي.
 
 ## License
 
