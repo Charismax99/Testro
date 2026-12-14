@@ -200,6 +200,30 @@ test("live defaults omit project scripts and configuration adds custom paths onc
   await assert.rejects(scanLive(site.url, { config: { internalPaths: ["//example.com/private"] } }), /internalPaths/);
 });
 
+test("live discovers custom internal paths from HTML, JavaScript, JSON, CSS and robots", async (t) => {
+  const site = await listen(t, {
+    "/": [200, "text/html", html('<script src="/app.js"></script><link rel="stylesheet" href="/style.css"><a href="/private/notes.md">notes</a>')],
+    "/app.js": [200, "application/javascript", 'fetch("/data.json"); const config = "/tools/custom.py";'],
+    "/data.json": [200, "application/json", '{"backup":"/database.backup"}'],
+    "/style.css": [200, "text/css", "/*# sourceMappingURL=/style.css.map */"],
+    "/robots.txt": [200, "text/plain", "Disallow: /private/server.log"],
+    "/tools/custom.py": [200, "text/plain", "print(1)"],
+    "/private/notes.md": [403, "text/plain", "denied"],
+    "/database.backup": [200, "application/octet-stream", "backup"],
+    "/style.css.map": [404, "text/plain", "missing"],
+    "/private/server.log": [403, "text/plain", "denied"],
+  });
+  const report = await scanLive(site.url);
+  const entry = (file) => report.internalFiles.find((item) => item.path === file);
+  assert.equal(entry("/tools/custom.py").access, "public");
+  assert.equal(entry("/database.backup").access, "public");
+  assert.equal(entry("/style.css.map").access, "unavailable");
+  assert.equal(entry("/private/server.log").access, "restricted");
+  assert.equal(entry("/private/notes.md").access, "restricted");
+  assert.ok(entry("/tools/custom.py").discovery.source.endsWith("/app.js"));
+  assert.ok(!report.findings.some((finding) => finding.file === "/private/notes.md"));
+});
+
 test("request and response limits are visible in the result", async (t) => {
   const site = await listen(t, { "/": [200, "text/html", html("x".repeat(1024))] });
   const report = await scanLive(site.url, { maxRequests: 2, maxBytes: 256 });

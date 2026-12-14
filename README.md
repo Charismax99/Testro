@@ -109,6 +109,16 @@ checks. Use `--path /custom-file` to inspect another URL's response, or
 contents with the server response. Requests share the scan's request, timeout,
 and response-size limits.
 
+Live discovery also follows same-site references in HTML and quoted paths in
+JavaScript, CSS and JSON responses, plus source-map directives and file paths
+listed in robots.txt. Internal paths discovered this way appear in their
+access group with the URL that referenced them. Text discovery is limited to
+responses up to 2 MiB and shares the overall request and byte budgets.
+Runtime-generated paths and files without public references can remain
+undiscovered. Use `compare` with a local checkout to cover internal paths
+identified from the project files. If you already know a path you want live
+mode to check, add it to `internalPaths` in the project's configuration.
+
 ```bash
 npx --yes github:Charismax99/Testro live https://example.com/
 ```

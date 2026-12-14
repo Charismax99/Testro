@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { cssReferences, decodeEntities, htmlDetails } from "./local-checks.js";
+import { internalFile } from "./index.js";
 import { buildReport, cleanUrl } from "./project.js";
 
 const redirectStatuses = new Set([301, 302, 303, 307, 308]);
@@ -186,11 +187,20 @@ export async function scanLive(start, options = {}, reader = liveReader(start, o
   const coverage = { pages: 0, externalSkipped: 0, formActionsSkipped: 0, pageLimitSkipped: 0, queueLimitSkipped: 0 };
   const maxQueue = reader.coverage.maxRequests * 3;
   const queued = new Set();
+  const discovered = new Map();
   function add(value, from, kind, optional = false) {
     if (!value || value.startsWith("#")) return;
     const url = httpUrl(value, from);
     if (!url) return;
     const external = url.origin !== base.origin;
+    let internal = false;
+    try { internal = !external && Boolean(internalFile(decodeURIComponent(url.pathname).replace(/^\/+/, ""))); }
+    catch { return; }
+    if (internal && !internalFiles.some((entry) => entry.path === url.pathname)) {
+      discovered.set(url.pathname, { source: cleanUrl(from ?? base), kind });
+      kind = "internal";
+      optional = true;
+    }
     if (!allowed.has(url.origin) || (external && kind === "page" && !options.external && from && url.origin !== new URL(from).origin)) {
       coverage.externalSkipped += 1;
       return;
@@ -222,6 +232,23 @@ export async function scanLive(start, options = {}, reader = liveReader(start, o
     const evidence = liveEvidence(result);
     evidence.kind = item.kind;
     responses.push(evidence);
+    if (item.kind === "internal") {
+      const existing = internalFiles.some((entry) => entry.path === item.url.pathname);
+      if (!existing) {
+        const access = result.reason ? "unverified"
+          : [401, 403].includes(result.status) ? "restricted"
+          : [404, 410].includes(result.status) ? "unavailable"
+          : isFallback(result, control) ? "fallback"
+          : result.status === 200 && result.body?.length && !result.redirects.length
+            && /^(text\/plain|application\/(json|octet-stream|yaml|x-yaml|javascript))$/.test(result.contentType) ? "public" : "unverified";
+        internalFiles.push({ path: item.url.pathname, access, discovery: discovered.get(item.url.pathname), evidence });
+        if (access === "public") findings.push(remoteFinding("warning", "live-internal-file", item.url.pathname,
+          "An internal path discovered in site content returned downloadable content.", result));
+        else if (["unverified", "fallback"].includes(access)) findings.push(remoteFinding("warning", "live-internal-unverified",
+          item.url.pathname, "Access to a discovered internal path could not be established.", result));
+      }
+      continue;
+    }
     const file = item.url.origin === base.origin ? item.url.pathname : cleanUrl(item.url);
     const emit = (level, code, message) => findings.push(remoteFinding(level, code, file, message, result));
     if (result.reason) {
@@ -244,6 +271,19 @@ export async function scanLive(start, options = {}, reader = liveReader(start, o
     // Use the actual response URL for relative links; strip it only in the report.
     const documentUrl = result.redirects.length ? result.finalUrl : item.url.href;
     const html = result.contentType === "text/html" || result.contentType === "application/xhtml+xml";
+    if (!item.external && result.body.length <= 2 * 1024 * 1024
+      && /^(?:text\/|application\/(?:json|javascript|xml|x-javascript))/.test(result.contentType)) {
+      const text = result.body.toString("utf8");
+      for (const match of text.matchAll(/["']((?:https?:\/\/|\/{1}|\.{1,2}\/)[^"'\s<>]{1,1000})["']/g)) {
+        const candidate = httpUrl(match[1], documentUrl);
+        if (!candidate || candidate.origin !== base.origin) continue;
+        const rel = candidate.pathname.replace(/^\/+/, "");
+        if (internalFile(rel) || /\.(?:m?js|css|json)$/i.test(rel)) add(match[1], documentUrl, "asset");
+      }
+      for (const match of text.matchAll(/(?:sourceMappingURL=|^(?:Allow|Disallow):\s*)([^\s*]+\.[a-z0-9]+)(?=\s|$)/gim)) {
+        add(match[1], documentUrl, "asset");
+      }
+    }
     if (item.kind === "robots") {
       if (!html) for (const match of result.body.toString("utf8").matchAll(/^sitemap:\s*(\S+)/gim)) add(match[1], documentUrl, "sitemap");
     } else if (item.kind === "sitemap") {

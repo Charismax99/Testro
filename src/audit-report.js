@@ -40,6 +40,7 @@ export function formatAudit(report) {
       lines.push("", "────────────────────────────────", title + " — " + items.length, "");
       for (const item of items) {
         lines.push("  HTTP " + (item.evidence.status ?? "unknown") + "  " + item.path);
+        if (item.discovery) lines.push("    Discovered in " + item.discovery.source);
         if (item.evidence.reason) lines.push("    " + item.evidence.reason);
       }
       if (state === "public") lines.push("", "  Action: Review these files and restrict access where needed.");
@@ -55,7 +56,7 @@ export function formatAudit(report) {
       "  External skipped    " + http.externalSkipped,
       "  Limited requests    " + http.skipped,
       "  Crawl-limit skipped " + (http.pageLimitSkipped + http.queueLimitSkipped),
-      "", "  Internal checks cover common paths and any project-configured additions.");
+      "", "  Internal checks cover common paths, configured additions, and paths discovered in site content.");
   }
   for (const level of ["error", "warning"]) {
     const groupedCodes = report.internalFiles?.length
