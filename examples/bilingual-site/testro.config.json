@@ -1,0 +1,7 @@
+{
+  "siteUrl": "https://example.com",
+  "requireCanonical": true,
+  "requireSitemap": true,
+  "blockedDomains": ["competitor.example"],
+  "blockedTerms": []
+}
