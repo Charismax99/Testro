@@ -50,6 +50,37 @@ Try the included example:
 npm run check:example
 ```
 
+## Check your own project
+
+Open a terminal inside the folder you are about to publish, then run:
+
+```bash
+npx github:Charismax99/Testro .
+```
+
+The dot means "the folder I am in now". If your publish folder has a
+different name, use that name instead, for example `./dist` or `./public`.
+If the folder does not exist, Testro says `Publish folder not found`.
+
+`npx` downloads Testro to a temporary cache and runs it. It does not add
+any file to your project, and the report is printed in the terminal only.
+
+To save the report to a file instead:
+
+PowerShell:
+
+```powershell
+npx github:Charismax99/Testro . | Out-File -Encoding utf8 testro-report.txt
+```
+
+macOS or Linux:
+
+```bash
+npx github:Charismax99/Testro . > testro-report.txt
+```
+
+That creates `testro-report.txt` in the folder you ran the command from.
+
 ## Configure it
 
 Put `testro.config.json` in the publish folder, or pass `--config`:
