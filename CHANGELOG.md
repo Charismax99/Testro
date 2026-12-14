@@ -1,0 +1,35 @@
+# Changelog
+
+## 0.2.0
+
+- Renamed to Testro before the first public release. The old working name
+  was nashr-check; `nashr.config.json` is still read as a fallback.
+
+- New `--git-tracked` mode (also `gitTracked` in config, and a
+  `git-tracked` GitHub Action input). When the repository root is also the
+  publish folder, only files Git tracks are checked, so untracked local
+  previews and screenshots that will never be pushed stop drowning the
+  report. Born from a real run where every error came from local preview
+  pages that were not tracked and not online.
+
+## 0.1.1
+
+Fixes from the first real run, on a bilingual site whose repository root is
+also its publish folder:
+
+- An hreflang self reference written as `/ar` now counts, not only `/ar/`
+- Template placeholders such as `{{blogPath}}` are no longer reported as
+  broken links or relative canonicals
+
+## 0.1.0
+
+First public version.
+
+- Exposed file checks for publish folders (`.env`, keys, backups, Markdown, source maps, logs)
+- Blocked outbound domains and blocked terms, for client content that must not link to or name competitors
+- Broken internal link checks with extensionless and directory index resolution
+- `lang` / `dir` checks for Arabic and other RTL pages
+- Canonical host, duplicate canonical, and relative canonical checks
+- hreflang checks: missing targets, missing self reference, and one-way alternates
+- Sitemap, robots.txt, and feed host checks
+- Text and JSON reports, plus a composite GitHub Action

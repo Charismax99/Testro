@@ -1,0 +1,124 @@
+# Testro
+
+Check a static site folder before you publish it.
+
+Testro was born from maintaining
+bilingual Arabic/English static sites on shared hosting, where the publish
+folder is often the web root itself. That setup makes a few mistakes easy
+and expensive:
+
+- a Markdown note, backup, or config file sitting in the web root, readable
+  by anyone who guesses the URL
+- an article that links to, or even names, a competitor
+- Arabic pages missing `dir="rtl"`, or English pages that kept it
+- `hreflang` alternates that point one way only, so search engines ignore them
+- canonical, sitemap, robots, and feed URLs that disagree about `www`
+- internal links to pages that were renamed or never built
+
+Visual checks do not catch most of these. Both language versions can look
+perfect while the alternates between them are broken.
+
+Testro reads the built folder locally. It does not fetch your live
+site, and it has no dependencies.
+
+## Run it
+
+Node 18 or newer.
+
+```bash
+git clone <this-repo>
+cd testro
+node bin/testro.js path/to/your/publish-folder
+```
+
+Point it at the folder you actually deploy (`dist`, `public`,
+`public_html`, the generated blog output), not at your source files.
+
+If your repository root is itself the publish folder, add `--git-tracked`.
+Only files Git tracks are checked, so untracked local previews and
+screenshots that will never be pushed do not drown the report.
+
+Try the included example:
+
+```bash
+npm run check:example
+```
+
+## Configure it
+
+Put `testro.config.json` in the publish folder, or pass `--config`:
+
+```json
+{
+  "siteUrl": "https://example.com",
+  "requireCanonical": true,
+  "requireSitemap": true,
+  "blockedDomains": ["competitor.example"],
+  "blockedTerms": ["Competitor Name"],
+  "ignore": ["old-landing-page"]
+}
+```
+
+- `siteUrl`: the one true public origin. Canonical, sitemap, robots, and
+  feed URLs on any other host are reported.
+- `blockedDomains`: outbound links to these domains (and their subdomains)
+  are errors. Built for client content that must never send a visitor to a
+  competitor.
+- `blockedTerms`: names that must not appear in page text or titles.
+- `ignore`: folder names or relative paths to skip.
+
+You can also pass `--site-url` and repeat `--block domain` on the command
+line. `--json` prints a machine-readable report, and `--fail-on warning`
+makes warnings fail the run too. Exit code is `1` when the check fails and
+`2` for usage or config errors, so it drops into CI as a publish gate.
+
+## GitHub Action
+
+```yaml
+- uses: actions/checkout@v4
+- uses: <owner>/testro@v0.2.0
+  with:
+    path: dist
+    fail-on: warning
+```
+
+## What it checks
+
+- Exposed files in the publish folder: `.env` files, keys and certificates,
+  files with sensitive names, database dumps and backups (errors); Markdown
+  files, source maps, and logs (warnings). A `.git` folder inside the
+  publish folder is flagged too.
+- Blocked outbound domains and blocked terms.
+- Broken internal links, resolving extensionless URLs and directory
+  `index.html` files.
+- `lang` and `dir` agreement, including Arabic, Persian, Hebrew, and Urdu
+  pages that are missing `dir="rtl"`.
+- Canonical links: missing (when required), relative, on the wrong host,
+  or duplicated across pages.
+- `hreflang` alternates: targets that do not exist, a missing self
+  reference, and alternates that do not link back.
+- Sitemap entries on the wrong host or pointing at missing pages, the
+  sitemap line in `robots.txt`, and feed URLs on the wrong host.
+- `http://` links and assets on an `https://` site.
+
+## Use it as a library
+
+```js
+import { scanSite } from "testro";
+
+const report = scanSite("dist", {
+  config: { siteUrl: "https://example.com", blockedDomains: ["competitor.example"] },
+});
+console.log(report.errors, report.warnings, report.findings);
+```
+
+## بالعربي
+
+أداة صغيرة تفحص مجلد نشر الموقع الثابت قبل رفعه: ملفات مكشوفة لا يجب أن
+تصل إلى الويب، روابط أو أسماء منافسين في محتوى العميل، روابط داخلية
+مكسورة، صفحات عربية بدون `dir="rtl"`، وأخطاء `canonical` و`hreflang`
+وخريطة الموقع. تعمل محليا على المجلد المبني، ولا تتصل بالموقع الحي.
+
+## License
+
+MIT

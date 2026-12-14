@@ -1,0 +1,36 @@
+{
+  "name": "testro",
+  "version": "0.2.0",
+  "description": "Check a bilingual static site folder before publishing: exposed files, blocked outbound links, broken internal links, canonical and hreflang mistakes.",
+  "type": "module",
+  "bin": {
+    "testro": "bin/testro.js"
+  },
+  "exports": "./src/index.js",
+  "files": [
+    "bin",
+    "src",
+    "action.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "check:example": "node bin/testro.js examples/bilingual-site"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "static-site",
+    "publish",
+    "hreflang",
+    "canonical",
+    "rtl",
+    "arabic",
+    "bilingual",
+    "seo",
+    "ci"
+  ],
+  "license": "MIT"
+}

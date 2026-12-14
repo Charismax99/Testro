@@ -1,0 +1,37 @@
+name: testro
+description: Check a static site publish folder for exposed files, blocked outbound links, and bilingual SEO mistakes.
+inputs:
+  path:
+    description: Publish folder to check
+    required: false
+    default: "."
+  config:
+    description: Path to testro.config.json
+    required: false
+    default: ""
+  git-tracked:
+    description: Only check files Git tracks ("true" or "false")
+    required: false
+    default: "false"
+  fail-on:
+    description: Fail on "error" or "warning"
+    required: false
+    default: "error"
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        TESTRO_PATH: ${{ inputs.path }}
+        TESTRO_CONFIG: ${{ inputs.config }}
+        TESTRO_FAIL_ON: ${{ inputs.fail-on }}
+        TESTRO_GIT_TRACKED: ${{ inputs.git-tracked }}
+      run: |
+        args=("$TESTRO_PATH" --fail-on "$TESTRO_FAIL_ON")
+        if [ "$TESTRO_GIT_TRACKED" = "true" ]; then
+          args+=(--git-tracked)
+        fi
+        if [ -n "$TESTRO_CONFIG" ]; then
+          args+=(--config "$TESTRO_CONFIG")
+        fi
+        node "$GITHUB_ACTION_PATH/bin/testro.js" "${args[@]}"
