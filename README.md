@@ -22,18 +22,163 @@ perfect while the alternates between them are broken.
 The original command checks a built folder locally. Project, live, and
 comparison modes use the same install and run without additional dependencies.
 
-## Project and live audits
+## Run it
+
+Node 18 or newer.
 
 ```bash
-# Inventory a repository and examine the files that will be deployed.
-testro project . --publish dist --json
-
-# Check public pages and resources using read-only HTTP requests.
-testro live https://example.com --path /products.json --max-requests 100
-
-# Compare what's on the server with a Git-tracked publish folder.
-testro compare . https://example.com --git-tracked --manifest /app-ui.json --json
+npx --yes github:Charismax99/Testro path/to/your/publish-folder
 ```
+
+Or clone it and run it directly:
+
+```bash
+git clone https://github.com/Charismax99/Testro.git
+cd Testro
+node bin/testro.js path/to/your/publish-folder
+```
+
+Point it at the folder you actually deploy (`dist`, `public`,
+`public_html`, the generated blog output), not at your source files.
+
+If your repository root is itself the publish folder, add `--git-tracked`.
+Only files Git tracks are checked, so untracked local previews and
+screenshots that will never be pushed do not drown the report.
+
+Try the included example:
+
+```bash
+npm run check:example
+```
+
+## ✅ Check your own project
+
+Open a terminal in your project. Choose the command based on what you want
+to verify. Each command runs Testro directly from GitHub.
+
+### Check a publish folder before uploading it
+
+Use this when the current folder contains the files you plan to deploy.
+Replace the dot with a path such as `./dist` if your build is in a separate folder.
+The report starts with `Testro publish check`.
+
+```bash
+npx --yes github:Charismax99/Testro .
+```
+
+If Hostinger or another provider deploys the Git repository root directly,
+pass `--git-tracked` to limit this check to files Git tracks.
+
+```bash
+npx --yes github:Charismax99/Testro . --git-tracked
+```
+
+### Inventory the project and check its build
+
+Run this from the project root and point `--publish` at your built folder.
+The report starts with `Testro project check`.
+
+```bash
+npx --yes github:Charismax99/Testro project . --publish dist
+```
+
+### Check a site that's already live
+
+Replace the URL with your published site. The report starts with
+`Testro live check`.
+
+```bash
+npx --yes github:Charismax99/Testro live https://example.com/
+```
+
+### Compare local files with what the live server returns
+
+Run this from the Git repository root if your host deploys that root directly.
+The report starts with `Testro compare check` and shows HTTP statuses
+for the internal files found in the publish scope.
+
+```bash
+npx --yes github:Charismax99/Testro compare . https://example.com/ --git-tracked
+```
+
+If you deploy a build folder, use `--publish dist` and leave out
+`--git-tracked` unless Git tracks the built files. To verify file hashes,
+run the comparison with the path of your published SHA-256 manifest.
+
+```bash
+npx --yes github:Charismax99/Testro compare . https://example.com/ --git-tracked --manifest /app-ui.json
+```
+
+If your app includes the manifest version in its asset requests, add
+`--manifest-query ui` or replace `ui` with the parameter it uses.
+
+> [!TIP]
+> On Windows PowerShell, you can use `npx.cmd` in place of `npx`.
+> Use `--json` to export the report as JSON.
+
+> [!IMPORTANT]
+> **Errors** come first and must be fixed before publishing.
+> **Warnings** come after and should be reviewed.
+> Findings identify the file or URL and explain the problem. When a fix hint
+> is available, it appears below the finding.
+
+<details>
+<summary><b>💾 Save the report to a file (full folder scan)</b></summary>
+
+Save the local publish report when the folder contains what you intend to
+publish. Files in temporary folders such as `.tmp` can also be scanned if
+they're inside that folder.
+
+PowerShell:
+
+```powershell
+npx.cmd --yes github:Charismax99/Testro . | Out-File -Encoding utf8 testro-report.txt
+```
+
+macOS or Linux:
+
+```bash
+npx --yes github:Charismax99/Testro . > testro-report.txt
+```
+
+That creates `testro-report.txt` in the folder you ran the command from.
+
+</details>
+
+<details>
+<summary><b>🌿 Only check Git-tracked files in the publish folder</b></summary>
+
+Use this when the repository root is also the publish folder.
+`--git-tracked` checks **only files Git tracks**, so local junk that
+never gets committed, like `.tmp` build folders and preview pages,
+stays out of the publish check.
+
+```bash
+npx --yes github:Charismax99/Testro . --git-tracked
+```
+
+Save that report to a file on PowerShell:
+
+```powershell
+npx.cmd --yes github:Charismax99/Testro . --git-tracked | Out-File -Encoding utf8 testro-report.txt
+```
+
+</details>
+
+<details>
+<summary><b>🛡️ Files your server already blocks</b></summary>
+
+Testro reads selected `.htaccess` files in the publish folder and its
+subdirectories for common Apache deny shapes
+(`<Files>` / `<FilesMatch>` with `Require all denied` or `Deny from all`,
+`RedirectMatch 403`, and simple enabled `RewriteRule ... [F]` rules).
+Local checks explain potential exposure, while `compare` verifies the response
+from the actual host. Rules with conditions or unsupported overrides can be
+reported as uncertain.
+
+</details>
+
+## Project and live audit details
 
 - The project inventory distinguishes analyzed, metadata-only, excluded, and
   unreadable items. Excluded directories are recorded once. Symlinks and
@@ -71,115 +216,7 @@ job that depends on your deployment job, with `url` and an optional `manifest`.
 Pin your approved Testro version in CI. Existing action inputs retain their
 publish-mode behavior.
 
-## Run it
-
-Node 18 or newer.
-
-```bash
-npx --yes github:Charismax99/Testro path/to/your/publish-folder
-```
-
-Or clone it and run it directly:
-
-```bash
-git clone https://github.com/Charismax99/Testro.git
-cd Testro
-node bin/testro.js path/to/your/publish-folder
-```
-
-Point it at the folder you actually deploy (`dist`, `public`,
-`public_html`, the generated blog output), not at your source files.
-
-If your repository root is itself the publish folder, add `--git-tracked`.
-Only files Git tracks are checked, so untracked local previews and
-screenshots that will never be pushed do not drown the report.
-
-Try the included example:
-
-```bash
-npm run check:example
-```
-
-## ✅ Check your own project
-
-> [!TIP]
-> One command is enough. Open a terminal inside the folder you are
-> about to publish, then run:
-
-```bash
-npx --yes github:Charismax99/Testro .
-```
-
-- The dot means **"the folder I am in now"**.
-- Publish folder has another name? Use it instead, like `./dist`.
-- Folder does not exist? Testro says `Publish folder not found`.
-- `npx` runs Testro from a temporary cache. **Nothing is added to your
-  project**, and the report prints in the terminal.
-
-> [!IMPORTANT]
-> **Errors** come first and must be fixed before publishing.
-> **Warnings** come after and should be reviewed.
-> Every finding names the file, explains the problem, and gives a
-> short **Fix** line.
-
-<details>
-<summary><b>💾 Save the report to a file (full folder scan)</b></summary>
-
-Same full scan as the main command above: **everything** in the folder
-is checked, including local junk like `.tmp`. Use it when the folder
-contains only what will be published.
-
-PowerShell:
-
-```powershell
-npx --yes github:Charismax99/Testro . | Out-File -Encoding utf8 testro-report.txt
-```
-
-macOS or Linux:
-
-```bash
-npx --yes github:Charismax99/Testro . > testro-report.txt
-```
-
-That creates `testro-report.txt` in the folder you ran the command from.
-
-</details>
-
-<details>
-<summary><b>🌿 Only check files that will really be published</b></summary>
-
-Use this when the repository root is also the publish folder.
-`--git-tracked` checks **only files Git tracks**, so local junk that
-never gets committed, like `.tmp` build folders and preview pages,
-stays out of the report. The full scan above would report all of that
-junk as errors.
-
-```bash
-npx --yes github:Charismax99/Testro . --git-tracked
-```
-
-Save that report to a file on PowerShell:
-
-```powershell
-npx --yes github:Charismax99/Testro . --git-tracked | Out-File -Encoding utf8 testro-report.txt
-```
-
-</details>
-
-<details>
-<summary><b>🛡️ Files your server already blocks</b></summary>
-
-Testro reads selected `.htaccess` files in the publish folder and its
-subdirectories for common Apache deny shapes
-(`<Files>` / `<FilesMatch>` with `Require all denied` or `Deny from all`,
-`RedirectMatch 403`, and simple enabled `RewriteRule ... [F]` rules).
-Local checks explain potential exposure, while `compare` verifies the response
-from the actual host. Rules with conditions or unsupported overrides can be
-reported as uncertain.
-
-</details>
-
-### 👀 What the report looks like
+### 👀 Local publish report example
 
 ```text
 Testro publish check
