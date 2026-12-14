@@ -93,6 +93,30 @@ function trackedFiles(root, config) {
     .filter((file) => existsSync(file.full) && statSync(file.full).isFile());
 }
 
+
+// A file the server already blocks is not exposed. Read the root
+// .htaccess for the common Apache deny shapes and skip those files:
+//   <Files "AGENTS.md"> Require all denied </Files>
+//   <FilesMatch "\.(md|log)$"> Deny from all </FilesMatch>
+//   RedirectMatch 403 \.md$
+//   RewriteRule \.md$ - [F]
+function serverBlocked(root, files) {
+  const htaccess = files.find((file) => file.rel === ".htaccess");
+  if (!htaccess) return () => false;
+  const text = readFileSync(htaccess.full, "utf8");
+  const patterns = [];
+  const addPattern = (raw) => {
+    try { patterns.push(new RegExp(raw, "i")); } catch { /* skip bad regex */ }
+  };
+  for (const match of text.matchAll(/<Files(?:Match)?\s+"([^"]+)"[^>]*>([\s\S]*?)<\/Files(?:Match)?>/gi)) {
+    if (/Require\s+all\s+denied|Deny\s+from\s+all/i.test(match[2])) addPattern(match[1]);
+  }
+  for (const match of text.matchAll(/^\s*RedirectMatch\s+403\s+(\S+)/gim)) addPattern(match[1]);
+  for (const match of text.matchAll(/^\s*RewriteRule\s+(\S+)\s+\S+\s+\[[^\]]*F[^\]]*\]/gim)) addPattern(match[1]);
+  if (patterns.length === 0) return () => false;
+  return (rel) => patterns.some((pattern) => pattern.test(rel) || pattern.test(path.basename(rel)));
+}
+
 function pageUrlPath(rel) {
   if (rel === "index.html") return "/";
   if (rel.endsWith("/index.html")) return `/${rel.slice(0, -"index.html".length)}`;
@@ -199,7 +223,9 @@ export function scanSite(inputDir, options = {}) {
 
   const add = (level, code, file, message) => findings.push({ level, code, file, message });
 
+  const isBlocked = serverBlocked(root, files);
   for (const file of files) {
+    if (isBlocked(file.rel)) continue;
     const name = path.basename(file.rel);
     for (const rule of EXPOSED_RULES) {
       if (rule.test(name)) {
