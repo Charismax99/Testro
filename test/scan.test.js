@@ -180,3 +180,18 @@ test("report groups errors first with fix hints", () => {
   assert.ok(text.indexOf("ERRORS (1)") < text.indexOf("WARNINGS (1)"));
   assert.match(text, /Fix: Fix the link target/);
 });
+
+test("files blocked in .htaccess are not reported as exposed", () => {
+  const report = site({
+    "index.html": page(),
+    "AGENTS.md": "notes",
+    "debug.log": "log",
+    ".htaccess": '<Files "AGENTS.md">\n  Require all denied\n</Files>\n<FilesMatch "\\.log$">\n  Deny from all\n</FilesMatch>\n',
+  });
+  assert.equal(report.findings.filter((f) => f.code === "exposed-file").length, 0);
+});
+
+test("unblocked markdown is still reported", () => {
+  const report = site({ "index.html": page(), "AGENTS.md": "notes", ".htaccess": "RewriteEngine On\n" });
+  assert.equal(report.findings.filter((f) => f.code === "exposed-file").length, 1);
+});
