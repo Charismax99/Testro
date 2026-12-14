@@ -26,8 +26,14 @@ site, and it has no dependencies.
 Node 18 or newer.
 
 ```bash
-git clone <this-repo>
-cd testro
+npx github:Charismax99/Testro path/to/your/publish-folder
+```
+
+Or clone it and run it directly:
+
+```bash
+git clone https://github.com/Charismax99/Testro.git
+cd Testro
 node bin/testro.js path/to/your/publish-folder
 ```
 
@@ -76,7 +82,7 @@ makes warnings fail the run too. Exit code is `1` when the check fails and
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: <owner>/testro@v0.2.0
+- uses: Charismax99/Testro@v0.2.0
   with:
     path: dist
     fail-on: warning
