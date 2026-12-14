@@ -195,3 +195,13 @@ test("unblocked markdown is still reported", () => {
   const report = site({ "index.html": page(), "AGENTS.md": "notes", ".htaccess": "RewriteEngine On\n" });
   assert.equal(report.findings.filter((f) => f.code === "exposed-file").length, 1);
 });
+
+test("git config, github workflows and tools scripts are exposed", () => {
+  const report = site({
+    "index.html": page(),
+    ".gitignore": "node_modules",
+    ".github/workflows/test.yml": "name: test",
+    "tools/build.mjs": "console.log(1)",
+  });
+  assert.equal(report.findings.filter((f) => f.code === "exposed-file").length, 3);
+});
