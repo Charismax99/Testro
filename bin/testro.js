@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { scanSite } from "../src/index.js";
+import { scanSite, formatReport } from "../src/index.js";
 
 const HELP = `testro - check a static site folder before you publish it
 
@@ -57,18 +57,8 @@ try {
 
   if (args.json) {
     console.log(JSON.stringify(report, null, 2));
-  } else if (report.findings.length === 0) {
-    console.log(`OK. ${report.pagesScanned} page(s) checked, nothing to fix before publishing.`);
   } else {
-    let currentFile = null;
-    for (const finding of report.findings) {
-      if (finding.file !== currentFile) {
-        currentFile = finding.file;
-        console.log(`\n${currentFile}`);
-      }
-      console.log(`  ${finding.level === "error" ? "ERROR  " : "warning"} [${finding.code}] ${finding.message}`);
-    }
-    console.log(`\n${report.errors} error(s), ${report.warnings} warning(s) in ${report.pagesScanned} page(s).`);
+    console.log(formatReport(report));
   }
 
   const failed = report.errors > 0 || (args.failOn === "warning" && report.warnings > 0);
