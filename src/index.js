@@ -107,17 +107,20 @@ function trackedFiles(root, config) {
 //   RedirectMatch 403 \.md$
 //   RewriteRule \.md$ - [F]
 function serverBlocked(root, files) {
-  const htaccess = files.find((file) => file.rel === ".htaccess");
-  if (!htaccess) return () => false;
-  const text = readFileSync(htaccess.full, "utf8");
+  // Read the root .htaccess from disk even in git-tracked mode, where it
+  // may be untracked and therefore missing from the file list.
+  const htaccessPath = path.join(root, ".htaccess");
+  if (!existsSync(htaccessPath)) return () => false;
+  const text = readFileSync(htaccessPath, "utf8");
   const patterns = [];
   const addPattern = (raw) => {
     try { patterns.push(new RegExp(raw, "i")); } catch { /* skip bad regex */ }
   };
-  for (const match of text.matchAll(/<Files(?:Match)?\s+"([^"]+)"[^>]*>([\s\S]*?)<\/Files(?:Match)?>/gi)) {
+  for (const match of text.matchAll(/<Files(?:Match)?\s+"?([^"\s>]+)"?[^>]*>([\s\S]*?)<\/Files(?:Match)?>/gi)) {
     if (/Require\s+all\s+denied|Deny\s+from\s+all/i.test(match[2])) addPattern(match[1]);
   }
   for (const match of text.matchAll(/^\s*RedirectMatch\s+403\s+(\S+)/gim)) addPattern(match[1]);
+  for (const match of text.matchAll(/^\s*Redirect\s+403\s+\/(\S+)/gim)) addPattern("^" + match[1].replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$");
   for (const match of text.matchAll(/^\s*RewriteRule\s+(\S+)\s+\S+\s+\[[^\]]*F[^\]]*\]/gim)) addPattern(match[1]);
   if (patterns.length === 0) return () => false;
   return (rel) => patterns.some((pattern) => pattern.test(rel) || pattern.test(path.basename(rel)));
