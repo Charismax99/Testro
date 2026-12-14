@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0
+
+- Add `project`, `live`, and `compare` modes for local inventories,
+  public HTTP checks, and comparisons against a deployed site.
+- Discover internal paths from published references and show where each
+  path was found. Use `internalPaths` to include known project-specific paths.
+- Group live results by access status and show scan coverage. Compare
+  published asset hashes against an optional SHA-256 manifest.
+- Add GitHub Action inputs for the new modes and a PowerShell demo for
+  trying automatic discovery locally.
+
 ## 0.3.0
 
 - Clearer report: result first, errors grouped before warnings, and a
