@@ -52,20 +52,26 @@ npm run check:example
 
 ## Check your own project
 
-Open a terminal inside the folder you are about to publish, then run:
+1. Open a terminal inside the folder you are about to publish.
+2. Run:
 
-```bash
-npx --yes github:Charismax99/Testro .
-```
+   ```bash
+   npx --yes github:Charismax99/Testro .
+   ```
 
-The dot means "the folder I am in now". If your publish folder has a
-different name, use that name instead, for example `./dist` or `./public`.
-If the folder does not exist, Testro says `Publish folder not found`.
+   The dot means "the folder I am in now". If your publish folder has a
+   different name, use that name instead, for example `./dist` or
+   `./public`. If the folder does not exist, Testro says
+   `Publish folder not found`.
+
+3. Read the report. Errors come first and must be fixed before
+   publishing. Warnings come after and should be reviewed. Every finding
+   names the file, explains the problem, and gives a short Fix line.
 
 `npx` downloads Testro to a temporary cache and runs it. It does not add
 any file to your project, and the report is printed in the terminal only.
 
-To save the report to a file instead:
+### Save the report to a file
 
 PowerShell:
 
@@ -81,14 +87,40 @@ npx --yes github:Charismax99/Testro . > testro-report.txt
 
 That creates `testro-report.txt` in the folder you ran the command from.
 
-If the folder is a Git repository whose root is also the publish folder,
-add `--git-tracked` so local junk that never gets committed, like `.tmp`
+### Repository root is the publish folder
+
+Add `--git-tracked` so local junk that never gets committed, like `.tmp`
 build folders and preview pages, stays out of the report:
 
 ```bash
 npx --yes github:Charismax99/Testro . --git-tracked
 ```
 
+### What the report looks like
+
+```text
+Testro publish check
+====================
+
+Result: 1 error(s), 1 warning(s) in 1 page(s).
+Errors must be fixed before publishing. Warnings should be reviewed.
+
+ERRORS (1)
+--------
+
+index.html
+  [broken-internal-link] Internal link has no matching file: /missing.html
+  Fix: Fix the link target, or add the missing page.
+
+WARNINGS (1)
+----------
+
+AGENTS.md
+  [exposed-file] This Markdown file will be publicly reachable if the folder is deployed as-is.
+  Fix: Remove it from the publish folder, or block it on the server.
+
+Summary: 1 error(s), 1 warning(s), 1 page(s) checked.
+```
 
 ## Configure it
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- Clearer report: result first, errors grouped before warnings, and a
+  short Fix line under every finding. Born from a real MinSo run where
+  the old flat list was hard to read.
+- README usage instructions rewritten as numbered steps with a sample
+  report.
+
 ## 0.2.0
 
 - Renamed to Testro before the first public release. The old working name
