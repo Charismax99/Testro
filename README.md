@@ -125,6 +125,54 @@ npx --yes github:Charismax99/Testro live https://example.com/
 
 ---
 
+<details>
+<summary><b>Try automatic discovery locally in PowerShell</b></summary>
+
+1. Paste the whole block into PowerShell and leave that window open.
+
+   ```powershell
+   @'
+   const http = require("node:http");
+
+   http.createServer((req, res) => {
+     if (req.url === "/") {
+       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+       res.end('<html lang="en"><a href="/internal/demo-notes.md">Demo notes</a></html>');
+     } else if (req.url === "/internal/demo-notes.md") {
+       res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
+       res.end("Demo notes for Testro.");
+     } else {
+       res.writeHead(404);
+       res.end();
+     }
+   }).listen(8765, "127.0.0.1", () => {
+     console.log("Demo running at http://127.0.0.1:8765/");
+   });
+   '@ | node
+   ```
+
+2. Open another PowerShell window and run the scan.
+
+   ```powershell
+   npx.cmd --yes github:Charismax99/Testro live http://127.0.0.1:8765/
+   ```
+
+3. Look for the file under `PUBLIC FILES`.
+
+   ```text
+   PUBLIC FILES — 1
+
+     HTTP 200  /internal/demo-notes.md
+       Discovered in http://127.0.0.1:8765/
+   ```
+
+   `Discovered in` shows the page that linked to the file. `HTTP 200` is
+   the status returned when Testro requested the file.
+
+4. Press **Ctrl+C** in the first window to stop the demo server.
+
+</details>
+
 ### Verify whether internal files are reachable
 
 If your host deploys directly from Git, run this from the repository root.
