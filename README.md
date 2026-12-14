@@ -50,28 +50,30 @@ Try the included example:
 npm run check:example
 ```
 
-## Check your own project
+## ✅ Check your own project
 
-1. Open a terminal inside the folder you are about to publish.
-2. Run:
+> [!TIP]
+> One command is enough. Open a terminal inside the folder you are
+> about to publish, then run:
 
-   ```bash
-   npx --yes github:Charismax99/Testro .
-   ```
+```bash
+npx --yes github:Charismax99/Testro .
+```
 
-   The dot means "the folder I am in now". If your publish folder has a
-   different name, use that name instead, for example `./dist` or
-   `./public`. If the folder does not exist, Testro says
-   `Publish folder not found`.
+- The dot means **"the folder I am in now"**.
+- Publish folder has another name? Use it instead, like `./dist`.
+- Folder does not exist? Testro says `Publish folder not found`.
+- `npx` runs Testro from a temporary cache. **Nothing is added to your
+  project**, and the report prints in the terminal.
 
-3. Read the report. Errors come first and must be fixed before
-   publishing. Warnings come after and should be reviewed. Every finding
-   names the file, explains the problem, and gives a short Fix line.
+> [!IMPORTANT]
+> **Errors** come first and must be fixed before publishing.
+> **Warnings** come after and should be reviewed.
+> Every finding names the file, explains the problem, and gives a
+> short **Fix** line.
 
-`npx` downloads Testro to a temporary cache and runs it. It does not add
-any file to your project, and the report is printed in the terminal only.
-
-### Save the report to a file
+<details>
+<summary><b>💾 Save the report to a file</b></summary>
 
 PowerShell:
 
@@ -87,21 +89,37 @@ npx --yes github:Charismax99/Testro . > testro-report.txt
 
 That creates `testro-report.txt` in the folder you ran the command from.
 
-Files your server already blocks are not reported as exposed. Testro
-reads the root `.htaccess` for the common Apache deny shapes
-(`<Files>` / `<FilesMatch>` with `Require all denied` or `Deny from all`,
-`RedirectMatch 403`, and `RewriteRule ... [F]`).
+</details>
 
-### Repository root is the publish folder
+<details>
+<summary><b>🌿 Repository root is the publish folder</b></summary>
 
-Add `--git-tracked` so local junk that never gets committed, like `.tmp`
-build folders and preview pages, stays out of the report:
+Add `--git-tracked` so local junk that never gets committed, like
+`.tmp` build folders and preview pages, stays out of the report:
 
 ```bash
 npx --yes github:Charismax99/Testro . --git-tracked
 ```
 
-### What the report looks like
+Save that report to a file on PowerShell:
+
+```powershell
+npx --yes github:Charismax99/Testro . --git-tracked | Out-File -Encoding utf8 testro-report.txt
+```
+
+</details>
+
+<details>
+<summary><b>🛡️ Files your server already blocks</b></summary>
+
+Files your server already blocks are not reported as exposed. Testro
+reads the root `.htaccess` for the common Apache deny shapes
+(`<Files>` / `<FilesMatch>` with `Require all denied` or `Deny from all`,
+`RedirectMatch 403`, and `RewriteRule ... [F]`).
+
+</details>
+
+### 👀 What the report looks like
 
 ```text
 Testro publish check
