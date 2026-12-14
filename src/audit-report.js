@@ -43,6 +43,8 @@ export function formatAudit(report) {
         if (item.evidence.reason) lines.push("    " + item.evidence.reason);
       }
       if (state === "public") lines.push("", "  Action: Review these files and restrict access where needed.");
+      if (state === "restricted") lines.push("",
+        "  Access is restricted. HTTP 403 does not confirm that a file exists at this path.");
     }
     lines.push("", "────────────────────────────────", "SCAN COVERAGE", "",
       "  Pages checked       " + report.pagesScanned,

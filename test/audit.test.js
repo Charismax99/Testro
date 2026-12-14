@@ -180,6 +180,7 @@ test("live probes expose internal content and distinguish blocked, missing and f
   const output = formatAudit(report);
   assert.ok(output.indexOf("PUBLIC FILES") < output.indexOf("RESTRICTED PATHS"));
   assert.ok(output.includes("UNAVAILABLE PATHS"));
+  assert.ok(output.includes("HTTP 403 does not confirm that a file exists at this path."));
   assert.ok(output.includes("FALLBACK RESPONSES"));
   assert.equal(output.split("/.gitignore").length - 1, 1);
   assert.ok(output.includes("SCAN COVERAGE"));
