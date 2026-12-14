@@ -73,7 +73,11 @@ npx --yes github:Charismax99/Testro .
 > short **Fix** line.
 
 <details>
-<summary><b>💾 Save the report to a file</b></summary>
+<summary><b>💾 Save the report to a file (full folder scan)</b></summary>
+
+Same full scan as the main command above: **everything** in the folder
+is checked, including local junk like `.tmp`. Use it when the folder
+contains only what will be published.
 
 PowerShell:
 
@@ -92,10 +96,13 @@ That creates `testro-report.txt` in the folder you ran the command from.
 </details>
 
 <details>
-<summary><b>🌿 Repository root is the publish folder</b></summary>
+<summary><b>🌿 Only check files that will really be published</b></summary>
 
-Add `--git-tracked` so local junk that never gets committed, like
-`.tmp` build folders and preview pages, stays out of the report:
+Use this when the repository root is also the publish folder.
+`--git-tracked` checks **only files Git tracks**, so local junk that
+never gets committed, like `.tmp` build folders and preview pages,
+stays out of the report. The full scan above would report all of that
+junk as errors.
 
 ```bash
 npx --yes github:Charismax99/Testro . --git-tracked
