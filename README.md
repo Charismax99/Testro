@@ -98,8 +98,8 @@ filename.
 Run this from any folder. Replace the example URL with your published site.
 The report starts with `Testro live check`.
 
-Live mode also requests 15 common internal paths at the site's root, including
-Git configuration, environment files, GitHub workflows, and build scripts.
+Live mode also requests 11 common internal paths at the site's root, including
+Git configuration, environment files, package metadata, and common GitHub workflows.
 The report lists every probe and its HTTP status, including restricted,
 missing, fallback, and unverified responses. A successful download with a
 supported content type is flagged for review. This fixed list covers common
@@ -232,6 +232,23 @@ Summary: 1 error(s), 1 warning(s), 1 page(s) checked.
 ---
 
 ## Configure it
+
+For live checks, Testro reads `testro.config.json` from the current folder,
+or the file supplied with `--config`. Add project-specific internal paths:
+
+```json
+{
+  "internalPaths": ["/tools/build.py", "/.github/workflows/release.yml"]
+}
+```
+
+```bash
+npx --yes github:Charismax99/Testro live https://example.com/ --config testro.config.json
+```
+
+These paths extend the common list and appear in the same access groups.
+Use site-root paths beginning with a single slash. Up to 200 custom paths
+are accepted, with duplicate paths checked once.
 
 Put `testro.config.json` in the publish folder, or pass `--config`:
 

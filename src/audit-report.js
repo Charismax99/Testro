@@ -55,7 +55,7 @@ export function formatAudit(report) {
       "  External skipped    " + http.externalSkipped,
       "  Limited requests    " + http.skipped,
       "  Crawl-limit skipped " + (http.pageLimitSkipped + http.queueLimitSkipped),
-      "", "  Internal checks use a fixed list of common paths.");
+      "", "  Internal checks cover common paths and any project-configured additions.");
   }
   for (const level of ["error", "warning"]) {
     const groupedCodes = report.internalFiles?.length

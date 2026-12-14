@@ -186,6 +186,20 @@ test("live probes expose internal content and distinguish blocked, missing and f
   assert.ok(output.includes("SCAN COVERAGE"));
 });
 
+test("live defaults omit project scripts and configuration adds custom paths once", async (t) => {
+  const site = await listen(t, {
+    "/": [200, "text/html", html()],
+    "/tools/build.py": [200, "text/plain", "print('build')"],
+  });
+  const defaults = await scanLive(site.url);
+  assert.equal(defaults.internalFiles.length, 11);
+  assert.ok(!site.calls.some((call) => call.path.includes("app_ui") || call.path.includes("app_video") || call.path.includes("publish-app-ui")));
+  const configured = await scanLive(site.url, { config: { internalPaths: ["/tools/build.py", "/tools/build.py"] } });
+  assert.equal(configured.internalFiles.filter((item) => item.path === "/tools/build.py").length, 1);
+  assert.equal(configured.internalFiles.find((item) => item.path === "/tools/build.py").access, "public");
+  await assert.rejects(scanLive(site.url, { config: { internalPaths: ["//example.com/private"] } }), /internalPaths/);
+});
+
 test("request and response limits are visible in the result", async (t) => {
   const site = await listen(t, { "/": [200, "text/html", html("x".repeat(1024))] });
   const report = await scanLive(site.url, { maxRequests: 2, maxBytes: 256 });

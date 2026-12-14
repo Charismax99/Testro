@@ -142,14 +142,17 @@ function listSitemap(text) {
 export const commonInternalPaths = [
   "/.gitignore", "/.gitattributes", "/.git/HEAD", "/.env", "/.env.local",
   "/AGENTS.md", "/README.md", "/package.json", "/package-lock.json",
-  "/.github/workflows/publish-app-ui.yml", "/.github/workflows/deploy.yml",
-  "/.github/workflows/test.yml", "/tools/build_app_ui.py",
-  "/tools/test_app_video_sources.cjs", "/tools/test_build_app_ui.py",
+  "/.github/workflows/deploy.yml", "/.github/workflows/test.yml",
 ];
 
-async function probeInternalFiles(reader, control, findings) {
+async function probeInternalFiles(reader, control, findings, extraPaths = []) {
+  if (!Array.isArray(extraPaths) || extraPaths.length > 200 || extraPaths.some((value) =>
+    typeof value !== "string" || !/^\/(?!\/)/.test(value) || /[?#\\\s]/.test(value)
+    || new URL(value, reader.base).origin !== reader.base.origin)) {
+    throw new Error("internalPaths must contain at most 200 absolute URL paths on the scanned site.");
+  }
   const results = [];
-  for (const file of commonInternalPaths) {
+  for (const file of new Set([...commonInternalPaths, ...extraPaths])) {
     const response = await reader.get(new URL(file, reader.base));
     let access = "unverified";
     if (!response.reason) {
@@ -179,7 +182,7 @@ export async function scanLive(start, options = {}, reader = liveReader(start, o
   const seen = new Set();
   const responses = [];
   const findings = [];
-  const internalFiles = await probeInternalFiles(reader, control, findings);
+  const internalFiles = await probeInternalFiles(reader, control, findings, options.config?.internalPaths ?? options.internalPaths);
   const coverage = { pages: 0, externalSkipped: 0, formActionsSkipped: 0, pageLimitSkipped: 0, queueLimitSkipped: 0 };
   const maxQueue = reader.coverage.maxRequests * 3;
   const queued = new Set();

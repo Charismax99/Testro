@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
-import { scanSite, formatReport } from "../src/index.js";
+import { scanSite, formatReport, loadConfig } from "../src/index.js";
 import { scanProject, compareReports } from "../src/project.js";
 import { scanLive } from "../src/live-checks.js";
 import { compareDeployment } from "../src/deploy-checks.js";
@@ -88,7 +88,10 @@ try {
     if (args.gitTracked) config.gitTracked = true;
     const options = { ...args, config };
     let report;
-    if (args.mode === "live") report = await scanLive(args.url, options);
+    if (args.mode === "live") {
+      options.config = loadConfig(process.cwd(), args.configPath);
+      report = await scanLive(args.url, options);
+    }
     else if (args.mode === "compare") report = await compareDeployment(args.folder, args.url, options);
     else if (args.mode === "project") report = scanProject(args.folder, options);
     else report = scanSite(args.folder, options);
