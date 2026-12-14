@@ -1,67 +1,32 @@
 # Testro
 
-Catch exposed files, broken links, and Arabic/English mistakes before
-you publish a static site.
+**Check static sites before and after deployment.**
 
-Testro was born from maintaining
-bilingual Arabic/English static sites on shared hosting, where the publish
-folder is often the web root itself. That setup makes a few mistakes easy
-and expensive:
+Scan a local folder for files that could be exposed, broken links, and SEO
+issues. Check a live site for broken pages and assets, or compare it with your
+local build to verify file access and deployment hashes.
 
-- a Markdown note, backup, or config file sitting in the web root, readable
-  by anyone who guesses the URL
-- an article that links to, or even names, a competitor
-- Arabic pages missing `dir="rtl"`, or English pages that kept it
-- `hreflang` alternates that point one way only, so search engines ignore them
-- canonical, sitemap, robots, and feed URLs that disagree about `www`
-- internal links to pages that were renamed or never built
-
-Visual checks do not catch most of these. Both language versions can look
-perfect while the alternates between them are broken.
-
-The original command checks a built folder locally. Project, live, and
-comparison modes use the same install and run without additional dependencies.
-
-## Run it
-
-Node 18 or newer.
-
-```bash
-npx --yes github:Charismax99/Testro path/to/your/publish-folder
-```
-
-Or clone it and run it directly:
-
-```bash
-git clone https://github.com/Charismax99/Testro.git
-cd Testro
-node bin/testro.js path/to/your/publish-folder
-```
-
-Point it at the folder you actually deploy (`dist`, `public`,
-`public_html`, the generated blog output), not at your source files.
-
-If your repository root is itself the publish folder, add `--git-tracked`.
-Only files Git tracks are checked, so untracked local previews and
-screenshots that will never be pushed do not drown the report.
-
-Try the included example:
-
-```bash
-npm run check:example
-```
+Testro started on bilingual Arabic/English sites on shared hosting. It includes
+checks for Arabic RTL, reciprocal `hreflang`, canonical URLs, and configurable
+blocked domains and terms.
 
 ## ✅ Check your own project
 
+Use Node.js 18 or newer with npm, and Git. Open a terminal in the folder you
+want to check. `npx` runs Testro from the npm cache.
+
 > [!TIP]
-> Open a terminal in your publish folder. Choose the full folder scan or the
-> Git-tracked scan below. Both reports start with `Testro publish check`.
+> On Windows PowerShell, use `npx.cmd` in place of `npx`.
+
+| What you publish | Which scan to use |
+| --- | --- |
+| A build folder such as `dist` or `public` | Full folder scan |
+| The Git repository root directly, for example on Hostinger | Git-tracked files only |
 
 ### 📂 Full folder scan
 
-Use this to check the contents of your publish folder before uploading it.
-The dot means the current folder. Replace it with `./dist` or another build
-folder when that's what you deploy.
+Run this inside the publish folder. From the project root, replace `.`
+with `./dist` or the build folder you actually deploy.
 
 **Show the report in your terminal**
 
@@ -88,9 +53,8 @@ npx --yes github:Charismax99/Testro . > testro-report.txt
 
 ### 🌿 Git-tracked files only
 
-Use this when Hostinger or another provider deploys the repository root from Git.
-`--git-tracked` limits the scan to tracked files and skips local drafts and
-temporary files that Git hasn't picked up.
+Run this inside the repository. `--git-tracked` scans files Git tracks
+in the chosen folder, so untracked drafts and local build artifacts stay out.
 
 **Show the report in your terminal**
 
@@ -115,22 +79,28 @@ npx --yes github:Charismax99/Testro . --git-tracked > testro-report.txt
 
 </details>
 
-Errors come first, followed by warnings. To save machine-readable output with
-either command, add `--json` before the pipe or redirect and use a `.json`
+Both commands show `Testro publish check`. If it says `1 page(s) checked`,
+that count is for HTML pages. Warnings list findings that need review.
+
+For a JSON report, add `--json` before the pipe or redirect and use a `.json`
 filename.
 
 ## 🌐 Check the live site after deployment
 
-Replace the example URL with your site's address. The report starts with
-`Testro live check`.
+### Check public pages and assets
+
+Run this from any folder. Replace the example URL with your published site.
+The report starts with `Testro live check`.
 
 ```bash
 npx --yes github:Charismax99/Testro live https://example.com/
 ```
 
-To check whether your local files are reachable on the live site, run this from
-the repository root. The report starts with `Testro compare check` and lists
-HTTP statuses for internal files. A `403` means the server denied that request.
+### Verify whether internal files are reachable
+
+If your host deploys directly from Git, run this from the repository root.
+The report starts with `Testro compare check`. It shows the HTTP status
+for detected internal files. A `403` means the server denied that request.
 
 ```bash
 npx --yes github:Charismax99/Testro compare . https://example.com/ --git-tracked
@@ -158,7 +128,7 @@ If asset requests include the manifest version as a query parameter, add
 
 </details>
 
-## Inventory your source and build folders
+## Inventory source and build files
 
 Run this from the project root. `--publish` identifies the built folder, and
 the report starts with `Testro project check`.
@@ -266,12 +236,25 @@ makes warnings fail the run too. Exit code is `1` when the check fails and
 
 ## GitHub Action
 
+Add the action after your build step. This example pins a commit that supports
+the project and live modes.
+
 ```yaml
-- uses: actions/checkout@v4
-- uses: Charismax99/Testro@v0.2.0
+- uses: Charismax99/Testro@a77fba6ead40a93f56df5c6bdbfa99c72f596983
   with:
     path: dist
     fail-on: warning
+```
+
+For a post-deploy comparison, run the action after the new site is live:
+
+```yaml
+- uses: Charismax99/Testro@a77fba6ead40a93f56df5c6bdbfa99c72f596983
+  with:
+    mode: compare
+    path: .
+    publish: dist
+    url: https://example.com/
 ```
 
 ## What it checks
@@ -292,6 +275,16 @@ makes warnings fail the run too. Exit code is `1` when the check fails and
 - Sitemap entries on the wrong host or pointing at missing pages, the
   sitemap line in `robots.txt`, and feed URLs on the wrong host.
 - `http://` links and assets on an `https://` site.
+
+## Run from a checkout
+
+From a local Testro checkout, run the included example or point the CLI at a
+publish folder:
+
+```bash
+npm run check:example
+node bin/testro.js /path/to/publish-folder
+```
 
 ## Use it as a library
 

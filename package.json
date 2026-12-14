@@ -1,7 +1,7 @@
 {
   "name": "testro",
   "version": "0.3.0",
-  "description": "Check a bilingual static site folder before publishing: exposed files, blocked outbound links, broken internal links, canonical and hreflang mistakes.",
+  "description": "Check static sites before and after deployment: local files, live links, exposed files, SEO, RTL, and deployment hashes.",
   "type": "module",
   "bin": {
     "testro": "bin/testro.js"
