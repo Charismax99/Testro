@@ -1,0 +1,169 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { compareDeployment, verifyManifest } from "../src/deploy-checks.js";
+import { liveReader, scanLive } from "../src/live-checks.js";
+import { compareReports, scanProject } from "../src/project.js";
+
+const digest = (value) => createHash("sha256").update(value).digest("hex");
+const html = (body = "") => '<!doctype html><html lang="en"><head><title>Test</title></head><body>' + body + "</body></html>";
+
+async function fixture(t, files) {
+  const root = await mkdtemp(path.join(tmpdir(), "testro-audit-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  for (const [name, content] of Object.entries(files)) {
+    const target = path.join(root, name);
+    await mkdir(path.dirname(target), { recursive: true });
+    await writeFile(target, content);
+  }
+  return root;
+}
+
+async function listen(t, routes) {
+  const calls = [];
+  const server = createServer((req, res) => {
+    const url = new URL(req.url, "http://testro.invalid");
+    calls.push({ path: url.pathname, search: url.search, method: req.method });
+    const [status, type, data, headers = {}] = routes[url.pathname] ?? [404, "text/html", html("missing")];
+    res.writeHead(status, { "Content-Type": type, ...headers });
+    res.end(data);
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => {
+    server.closeAllConnections();
+    return new Promise((resolve) => server.close(resolve));
+  });
+  return { url: "http://127.0.0.1:" + server.address().port, calls };
+}
+
+test("project separates source and published files, records coverage, and redacts secret evidence", async (t) => {
+  const secret = "ghp_" + "w".repeat(36);
+  const root = await fixture(t, {
+    "dist/index.html": html('<link rel="stylesheet" href="/style.css">'),
+    "dist/style.css": "a { background: url('/absent.png'); }",
+    "dist/module.js": 'import { name } from "./absent.js";',
+    "dist/setup.json": "{",
+    "dist/bad.xml": "<site></wrong>",
+    "dist/config.js": 'const key = "' + secret + '";',
+    "dist/snapshot.zip": "archive data",
+    "dist/restricted/.htaccess": "Require all denied\n",
+    "dist/restricted/AGENTS.md": "internal",
+    "dist/notes.md": "public note",
+    "source.js": 'const key = "' + secret + '";',
+    "AndroidManifest.xml": Buffer.from([3, 0, 8, 0, 8, 0, 0, 0]),
+    "node_modules/ignored.js": "ignored",
+  });
+  const outside = await fixture(t, { "external.md": "do not follow" });
+  await symlink(outside, path.join(root, "dist", "external"), process.platform === "win32" ? "junction" : "dir");
+  const report = scanProject(root, { publish: "dist" });
+  const issues = report.findings;
+  assert.ok(report.inventory.publish.some((item) => item.path === "external" && item.status === "excluded"));
+  assert.ok(report.inventory.project.some((item) => item.path === "node_modules" && item.status === "excluded"));
+  assert.ok(report.inventory.publish.some((item) => item.path === "snapshot.zip" && item.status === "metadata"));
+  assert.ok(report.inventory.project.some((item) => item.path === "source.js" && item.status === "analyzed"));
+  assert.ok(report.inventory.project.some((item) => item.path === "AndroidManifest.xml" && item.type === "android-binary-xml" && item.status === "metadata"));
+  assert.ok(!issues.some((finding) => finding.file === "AndroidManifest.xml"));
+  assert.ok(issues.some((finding) => finding.file === "setup.json" && finding.code === "invalid-json"));
+  assert.ok(issues.some((finding) => finding.file === "bad.xml" && finding.code === "invalid-xml"));
+  assert.ok(issues.some((finding) => finding.file === "style.css" && finding.evidence?.target === "/absent.png"));
+  assert.ok(issues.some((finding) => finding.file === "module.js" && finding.evidence?.target === "./absent.js"));
+  assert.ok(issues.some((finding) => finding.file === "source.js" && finding.level === "warning" && finding.code === "possible-secret"));
+  assert.ok(issues.some((finding) => finding.file === "config.js" && finding.level === "error" && finding.code === "possible-secret"));
+  assert.ok(!JSON.stringify(report).includes(secret));
+  assert.ok(report.exposure.some((item) => item.path === "restricted/AGENTS.md" && item.access === "blocked"));
+  assert.ok(report.exposure.some((item) => item.path === "notes.md" && item.access === "unrestricted"));
+});
+
+test("a conditional Apache rule is reported as uncertain", async (t) => {
+  const root = await fixture(t, {
+    "index.html": html(),
+    "AGENTS.md": "guidance",
+    ".htaccess": "RewriteCond %{REMOTE_ADDR} ^10\\.\nRewriteRule ^AGENTS\\.md$ - [F]\n",
+  });
+  const report = scanProject(root);
+  assert.equal(report.exposure[0].access, "unknown");
+  assert.ok(report.findings.some((finding) => finding.code === "exposed-file"));
+});
+
+test("live crawl checks discovered pages, assets and redirects without submitting form actions", async (t) => {
+  const external = await listen(t, { "/external": [200, "text/html", html("external")] });
+  const site = await listen(t, {
+    "/": [200, "text/html", html('<a href="/loop">loop</a><img src="/img"><a href="/away">off site</a>'
+      + '<form action="/submit"></form><a href="/stale">stale</a><a href="/busy">busy</a>')],
+    "/robots.txt": [200, "text/plain", "Sitemap: /sitemap.xml"],
+    "/sitemap.xml": [200, "application/xml", "<urlset><url><loc>/ar</loc></url></urlset>"],
+    "/ar": [200, "text/html", '<html lang="ar"><head><meta name="robots" content="noindex"></head></html>'],
+    "/loop": [302, "text/plain", "", { Location: "/loop-2" }],
+    "/loop-2": [301, "text/plain", "", { Location: "/loop" }],
+    "/img": [404, "text/plain", "missing"],
+    "/away": [302, "text/plain", "", { Location: external.url + "/external" }],
+    "/stale": [410, "text/plain", "gone"],
+    "/busy": [503, "text/plain", "unavailable"],
+  });
+  const report = await scanLive(site.url);
+  assert.equal(report.pagesScanned, 2);
+  assert.ok(report.findings.some((finding) => finding.file === "/loop" && finding.code === "live-redirect"));
+  assert.ok(report.findings.some((finding) => finding.file === "/img" && finding.evidence.status === 404));
+  assert.ok(report.findings.some((finding) => finding.file === "/away" && finding.evidence.reason === "outside allowed origins"));
+  assert.ok(report.findings.some((finding) => finding.file === "/ar" && finding.code === "live-noindex"));
+  assert.ok(report.findings.some((finding) => finding.file === "/ar" && finding.code === "live-rtl-dir"));
+  assert.ok(report.findings.some((finding) => finding.file === "/busy" && finding.code === "live-unverified"));
+  assert.ok(!site.calls.some((entry) => entry.path === "/submit" || entry.method !== "GET"));
+  assert.equal(external.calls.length, 0);
+});
+
+test("comparison confirms matching public files, distinguishes access and fallback, and verifies manifests", async (t) => {
+  const root = await fixture(t, {
+    "index.html": html(), "AGENTS.md": "local instructions", "notes.md": "public notes", ".gitignore": "local\r\n",
+    "closed.md": "locked", "missing.md": "gone", "soft.md": "soft", "different.md": "old",
+    ".htaccess": '<FilesMatch "(?i)^AGENTS\\.md$">\nRequire all denied\n</FilesMatch>\n',
+  });
+  const version = digest("build");
+  const fallback = html("app fallback");
+  const routes = {
+    "/": [200, "text/html", html()],
+    "/AGENTS.md": [403, "text/plain", "denied"],
+    "/notes.md": [200, "text/plain", "public notes"],
+    "/.gitignore": [200, "text/plain", "local\n"],
+    "/closed.md": [401, "text/plain", "sign in"],
+    "/missing.md": [404, "text/plain", "gone"],
+    "/.well-known/testro-missing-page-8ce41ea8": [200, "text/html", fallback],
+    "/soft.md": [200, "text/html", fallback],
+    "/different.md": [200, "text/plain", "different"],
+    "/assets/ok.css": [200, "text/css", "a{}"],
+    "/assets/bad.css": [200, "text/css", "b{}"],
+    "/app-ui.json": [200, "application/json", JSON.stringify({ version, files: {
+      "assets/ok.css": digest("a{}"), "assets/bad.css": { sha256: digest("invalid") },
+    } })],
+    "/invalid.json": [200, "application/json", JSON.stringify({ files: { "../outside": digest("bad") } })],
+  };
+  const site = await listen(t, routes);
+  const report = await compareDeployment(root, site.url, { manifest: "/app-ui.json", manifestQuery: "ui" });
+  const outcomes = Object.fromEntries(report.exposure.map((entry) => [entry.path, entry.access]));
+  assert.deepEqual(outcomes, {
+    ".gitignore": "public", "AGENTS.md": "restricted", "closed.md": "restricted", "different.md": "unverified",
+    "missing.md": "unavailable", "notes.md": "public", "soft.md": "fallback",
+  });
+  assert.equal(report.manifest.expected, 2);
+  assert.equal(report.manifest.matched, 1);
+  assert.equal(report.manifest.results[1].matched, false);
+  assert.ok(site.calls.some((entry) => entry.path === "/assets/ok.css" && entry.search === "?ui=" + version));
+  assert.deepEqual(report.findings.filter((finding) => finding.code === "confirmed-exposure").map((finding) => finding.file), [".gitignore", "notes.md"]);
+  assert.equal(report.exposure.find((entry) => entry.path === ".gitignore").evidence.matchedBy, "normalized-line-endings");
+  const invalid = await verifyManifest(liveReader(site.url), "/invalid.json");
+  assert.equal(invalid.findings[0].code, "manifest-unverified");
+  assert.ok(!site.calls.some((entry) => entry.path === "/outside"));
+  assert.equal(compareReports(report, report).new.length, 0);
+});
+
+test("request and response limits are visible in the result", async (t) => {
+  const site = await listen(t, { "/": [200, "text/html", html("x".repeat(1024))] });
+  const report = await scanLive(site.url, { maxRequests: 2, maxBytes: 256 });
+  assert.equal(report.coverage.requests, 2);
+  assert.ok(report.coverage.skipped >= 1);
+  assert.ok(report.findings.some((finding) => /limit/.test(finding.evidence.reason)));
+});

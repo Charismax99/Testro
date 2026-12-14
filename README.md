@@ -19,8 +19,57 @@ and expensive:
 Visual checks do not catch most of these. Both language versions can look
 perfect while the alternates between them are broken.
 
-Testro reads the built folder locally. It does not fetch your live
-site, and it has no dependencies.
+The original command checks a built folder locally. Project, live, and
+comparison modes use the same install and run without additional dependencies.
+
+## Project and live audits
+
+```bash
+# Inventory a repository and examine the files that will be deployed.
+testro project . --publish dist --json
+
+# Check public pages and resources using read-only HTTP requests.
+testro live https://example.com --path /products.json --max-requests 100
+
+# Compare what's on the server with a Git-tracked publish folder.
+testro compare . https://example.com --git-tracked --manifest /app-ui.json --json
+```
+
+- The project inventory distinguishes analyzed, metadata-only, excluded, and
+  unreadable items. Excluded directories are recorded once. Symlinks and
+  junctions are recorded without reading their targets. Use `--hash-assets` to
+  hash supported asset files within the local size limit.
+- Local analysis checks references in HTML, CSS, and common JavaScript import
+  forms. It validates JSON and basic text XML structure, and redacts values
+  when it reports potential secrets. Build-time references requiring arbitrary
+  code execution and unsupported formats are outside this analysis.
+- Live mode starts at the supplied URL, checks robots and sitemap discovery,
+  and follows in-scope page and asset references. It uses bounded GET requests
+  and records skipped and unverified URLs. It never submits form actions.
+  Live checks operate on the HTML and HTTP responses returned by the server.
+  Browser rendering and authenticated sessions are outside these modes.
+- Redirects stay within the starting origin or explicitly configured
+  `--allow-origin` values. `--external` permits checking linked pages on those
+  additional origins without crawling them. Use `--max-pages`, `--max-requests`,
+  `--max-bytes`, `--total-bytes`, and `--timeout` to cap a run.
+- Comparison reports when the returned content matches a local internal file
+  by SHA-256, or by UTF-8 text equality after normalizing line endings.
+  Access restrictions, missing files, fallback pages, and inconclusive
+  responses have distinct outcomes. Run comparisons against deployments you
+  are authorized to audit.
+- The optional manifest format is `{"files":{"assets/main.css":"<64 hex SHA-256 digits>"}}`.
+  Each entry can also be an object with `sha256`. Include a SHA-256 `version`
+  and use `--manifest-query ui` when versioned requests require `?ui=<version>`.
+  Manifest comparisons always use the exact response bytes.
+- `--baseline previous.json` reports new, existing, and resolved findings.
+  `--json` includes evidence and inventories for automated processing.
+  Exit codes remain `0` for a pass, `1` when findings hit `--fail-on`, and `2`
+  for invocation or configuration errors.
+
+Use the action's `mode: project` before publishing. Run `mode: compare` in a
+job that depends on your deployment job, with `url` and an optional `manifest`.
+Pin your approved Testro version in CI. Existing action inputs retain their
+publish-mode behavior.
 
 ## Run it
 
@@ -120,10 +169,13 @@ npx --yes github:Charismax99/Testro . --git-tracked | Out-File -Encoding utf8 te
 <details>
 <summary><b>🛡️ Files your server already blocks</b></summary>
 
-Files your server already blocks are not reported as exposed. Testro
-reads the root `.htaccess` for the common Apache deny shapes
+Testro reads selected `.htaccess` files in the publish folder and its
+subdirectories for common Apache deny shapes
 (`<Files>` / `<FilesMatch>` with `Require all denied` or `Deny from all`,
-`RedirectMatch 403`, and `RewriteRule ... [F]`).
+`RedirectMatch 403`, and simple enabled `RewriteRule ... [F]` rules).
+Local checks explain potential exposure, while `compare` verifies the response
+from the actual host. Rules with conditions or unsupported overrides can be
+reported as uncertain.
 
 </details>
 
@@ -147,7 +199,7 @@ WARNINGS (1)
 ----------
 
 AGENTS.md
-  [exposed-file] This Markdown file will be publicly reachable if the folder is deployed as-is.
+  [exposed-file] This Markdown file may be publicly reachable if the folder is deployed as-is.
   Fix: Remove it from the publish folder, or block it on the server.
 
 Summary: 1 error(s), 1 warning(s), 1 page(s) checked.

@@ -1,6 +1,9 @@
 name: testro
-description: Check a static site publish folder for exposed files, blocked outbound links, and bilingual SEO mistakes.
+description: Check a publish folder, inventory a project, or verify a live deployment.
 inputs:
+  mode:
+    description: "Scan mode: publish, project, live, or compare"
+    default: "publish"
   path:
     description: Publish folder to check
     required: false
@@ -9,6 +12,24 @@ inputs:
     description: Path to testro.config.json
     required: false
     default: ""
+  publish:
+    description: Publish folder relative to the project root, for project and compare
+    default: ""
+  url:
+    description: Public site URL for live and compare
+    default: ""
+  manifest:
+    description: Public deployment manifest URL or path for compare
+    default: ""
+  manifest-query:
+    description: Query parameter that carries the manifest version
+    default: ""
+  max-requests:
+    description: Request budget for live and compare
+    default: ""
+  json:
+    description: Write JSON rather than text
+    default: "false"
   git-tracked:
     description: Only check files Git tracks ("true" or "false")
     required: false
@@ -22,16 +43,45 @@ runs:
   steps:
     - shell: bash
       env:
+        TESTRO_MODE: ${{ inputs.mode }}
         TESTRO_PATH: ${{ inputs.path }}
+        TESTRO_PUBLISH: ${{ inputs.publish }}
+        TESTRO_URL: ${{ inputs.url }}
+        TESTRO_MANIFEST: ${{ inputs.manifest }}
+        TESTRO_MANIFEST_QUERY: ${{ inputs.manifest-query }}
+        TESTRO_MAX_REQUESTS: ${{ inputs.max-requests }}
+        TESTRO_JSON: ${{ inputs.json }}
         TESTRO_CONFIG: ${{ inputs.config }}
         TESTRO_FAIL_ON: ${{ inputs.fail-on }}
         TESTRO_GIT_TRACKED: ${{ inputs.git-tracked }}
       run: |
-        args=("$TESTRO_PATH" --fail-on "$TESTRO_FAIL_ON")
+        case "$TESTRO_MODE" in
+          publish) args=("$TESTRO_PATH") ;;
+          project) args=(project "$TESTRO_PATH") ;;
+          live) args=(live "$TESTRO_URL") ;;
+          compare) args=(compare "$TESTRO_PATH" "$TESTRO_URL") ;;
+          *) printf '%s\n' "Invalid Testro mode: $TESTRO_MODE" >&2; exit 2 ;;
+        esac
+        args+=(--fail-on "$TESTRO_FAIL_ON")
         if [ "$TESTRO_GIT_TRACKED" = "true" ]; then
           args+=(--git-tracked)
         fi
         if [ -n "$TESTRO_CONFIG" ]; then
           args+=(--config "$TESTRO_CONFIG")
+        fi
+        if [ -n "$TESTRO_PUBLISH" ]; then
+          args+=(--publish "$TESTRO_PUBLISH")
+        fi
+        if [ -n "$TESTRO_MANIFEST" ]; then
+          args+=(--manifest "$TESTRO_MANIFEST")
+        fi
+        if [ -n "$TESTRO_MANIFEST_QUERY" ]; then
+          args+=(--manifest-query "$TESTRO_MANIFEST_QUERY")
+        fi
+        if [ -n "$TESTRO_MAX_REQUESTS" ]; then
+          args+=(--max-requests "$TESTRO_MAX_REQUESTS")
+        fi
+        if [ "$TESTRO_JSON" = "true" ]; then
+          args+=(--json)
         fi
         node "$GITHUB_ACTION_PATH/bin/testro.js" "${args[@]}"

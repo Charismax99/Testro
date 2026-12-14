@@ -191,6 +191,19 @@ test("files blocked in .htaccess are not reported as exposed", () => {
   assert.equal(report.findings.filter((f) => f.code === "exposed-file").length, 0);
 });
 
+test("Apache case-insensitive FilesMatch rules suppress only matching files", () => {
+  const report = site({
+    "index.html": page(),
+    "drafts/agents.md": "notes",
+    "AGENTS.md": "notes",
+    "notes.md": "public notes",
+    ".gitignore": "node_modules",
+    ".htaccess": '<FilesMatch "(?i)^AGENTS\\.md$">\n  Require all denied\n</FilesMatch>\n',
+  });
+  const exposed = report.findings.filter((f) => f.code === "exposed-file").map((f) => f.file);
+  assert.deepEqual(exposed.sort(), [".gitignore", "notes.md"]);
+});
+
 test("unblocked markdown is still reported", () => {
   const report = site({ "index.html": page(), "AGENTS.md": "notes", ".htaccess": "RewriteEngine On\n" });
   assert.equal(report.findings.filter((f) => f.code === "exposed-file").length, 1);

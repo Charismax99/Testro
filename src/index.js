@@ -1,6 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
+import { apacheAccess } from "./apache.js";
+import { readPathWithin } from "./inventory.js";
 
 const DEFAULT_IGNORE = new Set(["node_modules", ".next", ".turbo", "coverage"]);
 
@@ -19,6 +21,11 @@ const EXPOSED_RULES = [
   { test: (name) => /\.map$/i.test(name), level: "warning", label: "source map" },
   { test: (name) => /\.log$/i.test(name), level: "warning", label: "log file" },
 ];
+
+export function internalFile(rel) {
+  const name = path.posix.basename(rel);
+  return EXPOSED_PATH_RULES.find((rule) => rule.test(rel)) ?? EXPOSED_RULES.find((rule) => rule.test(name));
+}
 
 function toPosix(value) {
   return value.split(path.sep).join("/");
@@ -96,35 +103,9 @@ function trackedFiles(root, config) {
   return output.split("\0").filter(Boolean)
     .filter((rel) => !rel.split("/").some((part) => ignored.has(part)) && !ignored.has(rel))
     .map((rel) => ({ full: path.join(root, rel), rel }))
-    .filter((file) => existsSync(file.full) && statSync(file.full).isFile());
+    .filter((file) => readPathWithin(root, file.rel) && lstatSync(file.full).isFile());
 }
 
-
-// A file the server already blocks is not exposed. Read the root
-// .htaccess for the common Apache deny shapes and skip those files:
-//   <Files "AGENTS.md"> Require all denied </Files>
-//   <FilesMatch "\.(md|log)$"> Deny from all </FilesMatch>
-//   RedirectMatch 403 \.md$
-//   RewriteRule \.md$ - [F]
-function serverBlocked(root, files) {
-  // Read the root .htaccess from disk even in git-tracked mode, where it
-  // may be untracked and therefore missing from the file list.
-  const htaccessPath = path.join(root, ".htaccess");
-  if (!existsSync(htaccessPath)) return () => false;
-  const text = readFileSync(htaccessPath, "utf8");
-  const patterns = [];
-  const addPattern = (raw) => {
-    try { patterns.push(new RegExp(raw, "i")); } catch { /* skip bad regex */ }
-  };
-  for (const match of text.matchAll(/<Files(?:Match)?\s+"?([^"\s>]+)"?[^>]*>([\s\S]*?)<\/Files(?:Match)?>/gi)) {
-    if (/Require\s+all\s+denied|Deny\s+from\s+all/i.test(match[2])) addPattern(match[1]);
-  }
-  for (const match of text.matchAll(/^\s*RedirectMatch\s+403\s+(\S+)/gim)) addPattern(match[1]);
-  for (const match of text.matchAll(/^\s*Redirect\s+403\s+\/(\S+)/gim)) addPattern("^" + match[1].replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$");
-  for (const match of text.matchAll(/^\s*RewriteRule\s+(\S+)\s+\S+\s+\[[^\]]*F[^\]]*\]/gim)) addPattern(match[1]);
-  if (patterns.length === 0) return () => false;
-  return (rel) => patterns.some((pattern) => pattern.test(rel) || pattern.test(path.basename(rel)));
-}
 
 function pageUrlPath(rel) {
   if (rel === "index.html") return "/";
@@ -148,10 +129,8 @@ function resolveLocalFile(root, pathname) {
       : [clean, `${clean}.html`, `${clean}/index.html`];
 
   for (const candidate of candidates) {
-    const full = path.join(root, candidate);
-    // Refuse paths that escape the publish folder, for example /../secret.txt
-    if (!full.startsWith(root + path.sep) && full !== root) continue;
-    if (existsSync(full) && statSync(full).isFile()) return toPosix(candidate);
+    const full = readPathWithin(root, candidate);
+    if (full && statSync(full).isFile()) return toPosix(candidate);
   }
   return null;
 }
@@ -211,11 +190,12 @@ export function loadConfig(root, configPath) {
 }
 
 export function scanSite(inputDir, options = {}) {
-  const root = path.resolve(inputDir);
-  if (!existsSync(root) || !statSync(root).isDirectory()) {
+  const resolved = path.resolve(inputDir);
+  if (!existsSync(resolved) || !statSync(resolved).isDirectory()) {
     throw new Error(`Publish folder not found: ${inputDir}`);
   }
 
+  const root = realpathSync(resolved);
   const config = { ...loadConfig(root, options.configPath), ...options.config };
   const findings = [];
   // When the repository root is also the publish folder, untracked local
@@ -232,24 +212,12 @@ export function scanSite(inputDir, options = {}) {
 
   const add = (level, code, file, message) => findings.push({ level, code, file, message });
 
-  const isBlocked = serverBlocked(root, files);
+  const access = apacheAccess(root, files.map((file) => file.rel));
   for (const file of files) {
-    if (isBlocked(file.rel)) continue;
-    const name = path.basename(file.rel);
-    for (const rule of EXPOSED_PATH_RULES) {
-      if (rule.test(file.rel)) {
-        add(rule.level, "exposed-file", file.rel,
-          `This ${rule.label} will be publicly reachable if the folder is deployed as-is.`);
-        break;
-      }
-    }
-    for (const rule of EXPOSED_RULES) {
-      if (rule.test(name)) {
-        add(rule.level, "exposed-file", file.rel,
-          `This ${rule.label} will be publicly reachable if the folder is deployed as-is.`);
-        break;
-      }
-    }
+    if (access(file.rel) === "blocked") continue;
+    const rule = internalFile(file.rel);
+    if (rule) add(rule.level, "exposed-file", file.rel,
+      "This " + rule.label + " may be publicly reachable if the folder is deployed as-is.");
   }
 
   for (const file of files.filter((item) => /\.html?$/i.test(item.rel))) {
