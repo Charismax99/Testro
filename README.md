@@ -81,6 +81,15 @@ npx --yes github:Charismax99/Testro . > testro-report.txt
 
 That creates `testro-report.txt` in the folder you ran the command from.
 
+If the folder is a Git repository whose root is also the publish folder,
+add `--git-tracked` so local junk that never gets committed, like `.tmp`
+build folders and preview pages, stays out of the report:
+
+```bash
+npx --yes github:Charismax99/Testro . --git-tracked
+```
+
+
 ## Configure it
 
 Put `testro.config.json` in the publish folder, or pass `--config`:
