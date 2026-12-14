@@ -98,6 +98,17 @@ filename.
 Run this from any folder. Replace the example URL with your published site.
 The report starts with `Testro live check`.
 
+Live mode also requests 15 common internal paths at the site's root, including
+Git configuration, environment files, GitHub workflows, and build scripts.
+The report lists every probe and its HTTP status, including restricted,
+missing, fallback, and unverified responses. A successful download with a
+supported content type is flagged for review. This fixed list covers common
+names, so custom filenames and other directories can require additional
+checks. Use `--path /custom-file` to inspect another URL's response, or
+`compare` to identify internal paths from a local project and compare their
+contents with the server response. Requests share the scan's request, timeout,
+and response-size limits.
+
 ```bash
 npx --yes github:Charismax99/Testro live https://example.com/
 ```

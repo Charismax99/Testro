@@ -28,6 +28,13 @@ export function formatAudit(report) {
       lines.push(item.path + " — " + item.access + evidence);
     }
   }
+  if (report.internalFiles?.length) {
+    lines.push("", "COMMON INTERNAL PATHS (" + report.internalFiles.length + " checked)");
+    for (const item of report.internalFiles) {
+      lines.push(item.path + " — " + item.access + " (HTTP " + (item.evidence.status ?? "unavailable") + ")");
+    }
+    lines.push("Coverage uses a fixed list of common paths. Other internal filenames may exist.");
+  }
   for (const level of ["error", "warning"]) {
     const findings = report.findings.filter((finding) => finding.level === level);
     if (!findings.length) continue;

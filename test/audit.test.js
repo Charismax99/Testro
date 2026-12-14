@@ -160,6 +160,24 @@ test("comparison confirms matching public files, distinguishes access and fallba
   assert.equal(compareReports(report, report).new.length, 0);
 });
 
+test("live probes expose internal content and distinguish blocked, missing and fallback paths", async (t) => {
+  const fallback = html("fallback");
+  const site = await listen(t, {
+    "/": [200, "text/html", html()],
+    "/.gitignore": [200, "text/plain", "node_modules"],
+    "/AGENTS.md": [403, "text/plain", "denied"],
+    "/README.md": [200, "text/html", fallback],
+    "/.well-known/testro-missing-page-8ce41ea8": [200, "text/html", fallback],
+  });
+  const report = await scanLive(site.url);
+  const states = Object.fromEntries(report.internalFiles.map((item) => [item.path, item.access]));
+  assert.equal(states["/.gitignore"], "public");
+  assert.equal(states["/AGENTS.md"], "restricted");
+  assert.equal(states["/README.md"], "fallback");
+  assert.equal(states["/package.json"], "unavailable");
+  assert.deepEqual(report.findings.filter((item) => item.code === "live-internal-file").map((item) => item.file), ["/.gitignore"]);
+});
+
 test("request and response limits are visible in the result", async (t) => {
   const site = await listen(t, { "/": [200, "text/html", html("x".repeat(1024))] });
   const report = await scanLive(site.url, { maxRequests: 2, maxBytes: 256 });

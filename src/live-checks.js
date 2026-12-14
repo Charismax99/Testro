@@ -139,6 +139,38 @@ function listSitemap(text) {
   return [...text.matchAll(/<loc\b[^>]*>([^<]+)<\/loc\s*>/gi)].map((match) => decodeEntities(match[1].trim()));
 }
 
+export const commonInternalPaths = [
+  "/.gitignore", "/.gitattributes", "/.git/HEAD", "/.env", "/.env.local",
+  "/AGENTS.md", "/README.md", "/package.json", "/package-lock.json",
+  "/.github/workflows/publish-app-ui.yml", "/.github/workflows/deploy.yml",
+  "/.github/workflows/test.yml", "/tools/build_app_ui.py",
+  "/tools/test_app_video_sources.cjs", "/tools/test_build_app_ui.py",
+];
+
+async function probeInternalFiles(reader, control, findings) {
+  const results = [];
+  for (const file of commonInternalPaths) {
+    const response = await reader.get(new URL(file, reader.base));
+    let access = "unverified";
+    if (!response.reason) {
+      if ([401, 403].includes(response.status)) access = "restricted";
+      else if ([404, 410].includes(response.status)) access = "unavailable";
+      else if (isFallback(response, control)) access = "fallback";
+      else if (response.status === 200 && response.body?.length
+        && response.redirects.length === 0
+        && /^(text\/plain|application\/(json|octet-stream|yaml|x-yaml|javascript))$/.test(response.contentType)) {
+        access = "public";
+      }
+    }
+    results.push({ path: file, access, evidence: liveEvidence(response) });
+    if (access === "public") findings.push(remoteFinding("warning", "live-internal-file", file,
+      "A common internal-file path returned downloadable content. Review whether it should be public.", response));
+    else if (access === "unverified" || access === "fallback") findings.push(remoteFinding("warning",
+      "live-internal-unverified", file, "Could not establish internal-file access from this response.", response));
+  }
+  return results;
+}
+
 export async function scanLive(start, options = {}, reader = liveReader(start, options), control) {
   control ??= await missingControl(reader);
   const { base, allowed } = reader;
@@ -147,6 +179,7 @@ export async function scanLive(start, options = {}, reader = liveReader(start, o
   const seen = new Set();
   const responses = [];
   const findings = [];
+  const internalFiles = await probeInternalFiles(reader, control, findings);
   const coverage = { pages: 0, externalSkipped: 0, formActionsSkipped: 0, pageLimitSkipped: 0, queueLimitSkipped: 0 };
   const maxQueue = reader.coverage.maxRequests * 3;
   const queued = new Set();
@@ -258,6 +291,7 @@ export async function scanLive(start, options = {}, reader = liveReader(start, o
   }
 
   return buildReport("live", findings, {
+    internalFiles,
     site: cleanUrl(base), pagesScanned: coverage.pages, filesScanned: responses.length,
     coverage: { ...coverage, ...reader.coverage, maxPages }, responses,
   });
