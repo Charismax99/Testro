@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { scanSite } from "../src/index.js";
+import { scanSite, formatReport } from "../src/index.js";
 
 function site(files, config = {}) {
   const root = mkdtempSync(path.join(tmpdir(), "testro-"));
@@ -171,4 +171,12 @@ test("git-tracked mode ignores untracked local preview files", async () => {
 
   assert.equal(report.pagesScanned, 1);
   assert.equal(report.findings.length, 0);
+});
+
+test("report groups errors first with fix hints", () => {
+  const report = site({ "index.html": page("", '<a href="/gone.html">x</a>'), "notes.md": "hi" });
+  const text = formatReport(report);
+  assert.match(text, /Result: 1 error\(s\), 1 warning\(s\)/);
+  assert.ok(text.indexOf("ERRORS (1)") < text.indexOf("WARNINGS (1)"));
+  assert.match(text, /Fix: Fix the link target/);
 });
