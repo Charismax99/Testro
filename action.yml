@@ -1,4 +1,4 @@
-name: testro
+name: Testro Deploy Check
 description: Check a publish folder, inventory a project, or verify a live deployment.
 inputs:
   mode:
