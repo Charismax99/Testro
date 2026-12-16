@@ -338,11 +338,21 @@ makes warnings fail the run too. Exit code is `1` when the check fails and
 
 ## GitHub Action
 
-Add the action after your build step. This example pins a commit that supports
-the project and live modes.
+Testro uses the Node.js version on the runner’s PATH and requires Node.js 18
+or newer. Set up Node before your build and before the Testro step. If your
+workflow already sets up a compatible version, keep using it. To set up Node
+22, add this step:
 
 ```yaml
-- uses: Charismax99/Testro@a77fba6ead40a93f56df5c6bdbfa99c72f596983
+- uses: actions/setup-node@v4
+  with:
+    node-version: "22"
+```
+
+Add Testro after your build step to check the generated files:
+
+```yaml
+- uses: Charismax99/Testro@v0.4.0
   with:
     path: dist
     fail-on: warning
@@ -351,7 +361,7 @@ the project and live modes.
 For a post-deploy comparison, run the action after the new site is live:
 
 ```yaml
-- uses: Charismax99/Testro@a77fba6ead40a93f56df5c6bdbfa99c72f596983
+- uses: Charismax99/Testro@v0.4.0
   with:
     mode: compare
     path: .
