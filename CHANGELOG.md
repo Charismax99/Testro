@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.2
+
+- Show a warning summary immediately below the result in live text reports.
+- Show a copy-ready command for higher crawl limits when the scan skips pages
+  or queued items. The default limits remain 40 pages and 200 HTTP requests.
+
 ## 0.4.0
 
 - Add `project`, `live`, and `compare` modes for local inventories,
