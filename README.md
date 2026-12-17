@@ -123,6 +123,12 @@ mode to check, add it to `internalPaths` in the project's configuration.
 npx --yes github:Charismax99/Testro live https://example.com/
 ```
 
+For larger sites, raise the crawl limits to 100 pages and 400 HTTP requests:
+
+```bash
+npx --yes github:Charismax99/Testro live https://example.com/ --max-pages 100 --max-requests 400
+```
+
 ---
 
 <details>
