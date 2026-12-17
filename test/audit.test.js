@@ -224,6 +224,29 @@ test("live discovers custom internal paths from HTML, JavaScript, JSON, CSS and 
   assert.ok(!report.findings.some((finding) => finding.file === "/private/notes.md"));
 });
 
+test("live text report previews warnings and suggests raising limits only when the crawl skips pages", async (t) => {
+  const site = await listen(t, {
+    "/": [200, "text/html", html('<a href="/more">more</a>'), { "X-Robots-Tag": "noindex" }],
+    "/more": [200, "text/html", html("more")],
+  });
+  const limited = await scanLive(site.url, { maxPages: 1 });
+  assert.equal(limited.coverage.pageLimitSkipped, 1);
+  const text = formatAudit(limited);
+  const lines = text.split("\n");
+  assert.match(lines[1], /1 warning\(s\)/);
+  assert.equal(lines[2], "Warning summary:");
+  assert.match(lines[3], /^  \/ \[live-noindex\] /);
+  assert.match(text, /Crawl-limit skipped 1/);
+  assert.match(text, /Crawl tip:[^\n]+\n  npx --yes github:Charismax99\/Testro live https:\/\/example\.com\/ --max-pages 100 --max-requests 400/);
+  assert.match(text, /\nWARNINGS\n\/ \[live-noindex; HTTP 200\] /);
+
+  const complete = await scanLive(site.url);
+  assert.equal(complete.coverage.maxPages, 40);
+  assert.equal(complete.coverage.maxRequests, 200);
+  assert.equal(complete.coverage.pageLimitSkipped, 0);
+  assert.doesNotMatch(formatAudit(complete), /Crawl tip:/);
+});
+
 test("request and response limits are visible in the result", async (t) => {
   const site = await listen(t, { "/": [200, "text/html", html("x".repeat(1024))] });
   const report = await scanLive(site.url, { maxRequests: 2, maxBytes: 256 });

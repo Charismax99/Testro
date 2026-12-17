@@ -4,18 +4,34 @@ function coverageLine(label, coverage) {
 }
 
 export function formatAudit(report) {
+  const groupedCodes = report.internalFiles?.length
+    ? new Set(["live-internal-file", "live-internal-unverified"]) : new Set();
   const lines = [
     "Testro " + report.mode + " check",
     "Result: " + report.errors + " error(s), " + report.warnings + " warning(s), "
       + report.pagesScanned + " page(s), " + report.filesScanned + " file(s)/URL(s).",
   ];
+  if (report.mode === "live" && report.warnings > 0) {
+    const warnings = report.findings.filter((finding) => finding.level === "warning");
+    const details = warnings.filter((finding) => !groupedCodes.has(finding.code));
+    const preview = details.slice(0, 3);
+    lines.push("Warning summary:");
+    for (const finding of preview) {
+      lines.push("  " + finding.file + " [" + finding.code + "] " + finding.message);
+    }
+    const remaining = details.length - preview.length;
+    if (remaining) lines.push("  " + remaining + " more warning(s) in WARNINGS below.");
+    const grouped = warnings.length - details.length;
+    if (grouped) lines.push("  " + grouped + " internal-path warning(s) in the path sections below.");
+  }
   if (report.coverage.project) lines.push(coverageLine("Project", report.coverage.project));
   if (report.coverage.publish) lines.push(coverageLine("Publish", report.coverage.publish));
   const http = report.coverage.live ?? (report.mode === "live" ? report.coverage : null);
+  const crawlSkipped = http ? http.pageLimitSkipped + http.queueLimitSkipped : 0;
   if (http && !report.internalFiles?.length) {
     lines.push("HTTP: " + http.requests + "/" + http.maxRequests + " requests, " + http.bytesRead
       + " bytes read, " + http.skipped + " limited/out-of-scope requests, " + http.externalSkipped
-      + " external references skipped, " + (http.pageLimitSkipped + http.queueLimitSkipped) + " skipped by crawl limits.");
+      + " external references skipped, " + crawlSkipped + " skipped by crawl limits.");
     if (http.formActionsSkipped) lines.push("Form actions left untouched: " + http.formActionsSkipped + ".");
   }
   if (report.manifest) lines.push("Manifest SHA-256: " + report.manifest.matched + "/" + report.manifest.expected + " matched.");
@@ -55,12 +71,14 @@ export function formatAudit(report) {
       "  Downloaded          " + (http.bytesRead / 1048576).toFixed(1) + " MiB",
       "  External skipped    " + http.externalSkipped,
       "  Limited requests    " + http.skipped,
-      "  Crawl-limit skipped " + (http.pageLimitSkipped + http.queueLimitSkipped),
+      "  Crawl-limit skipped " + crawlSkipped,
       "", "  Internal checks cover common paths, configured additions, and paths discovered in site content.");
   }
+  if (report.mode === "live" && crawlSkipped > 0) {
+    lines.push("", "Crawl tip: Increase the page and request limits. Replace the URL and adjust the limits as needed:",
+      "  npx --yes github:Charismax99/Testro live https://example.com/ --max-pages 100 --max-requests 400");
+  }
   for (const level of ["error", "warning"]) {
-    const groupedCodes = report.internalFiles?.length
-      ? new Set(["live-internal-file", "live-internal-unverified"]) : new Set();
     const findings = report.findings.filter((finding) => finding.level === level && !groupedCodes.has(finding.code));
     if (!findings.length) continue;
     lines.push("", level.toUpperCase() + "S");
