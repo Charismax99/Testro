@@ -186,9 +186,9 @@ export async function scanLive(start, options = {}, reader = liveReader(start, o
   const internalFiles = await probeInternalFiles(reader, control, findings, options.config?.internalPaths ?? options.internalPaths);
   const coverage = { pages: 0, externalSkipped: 0, formActionsSkipped: 0, pageLimitSkipped: 0, queueLimitSkipped: 0 };
   const maxQueue = reader.coverage.maxRequests * 3;
-  const queued = new Set();
+  const queued = new Map();
   const discovered = new Map();
-  function add(value, from, kind, optional = false) {
+  function add(value, from, kind, optional = false, source = from) {
     if (!value || value.startsWith("#")) return;
     const url = httpUrl(value, from);
     if (!url) return;
@@ -201,17 +201,26 @@ export async function scanLive(start, options = {}, reader = liveReader(start, o
       kind = "internal";
       optional = true;
     }
-    if (!allowed.has(url.origin) || (external && kind === "page" && !options.external && from && url.origin !== new URL(from).origin)) {
+    if (!allowed.has(url.origin) || (external && kind === "page" && !options.external)) {
       coverage.externalSkipped += 1;
       return;
     }
-    if (queued.has(url.href)) return;
+    const existing = queued.get(url.href);
+    if (existing) {
+      if (source) existing.sources?.add(cleanUrl(source));
+      return;
+    }
     if (queued.size >= maxQueue) {
       coverage.queueLimitSkipped += 1;
       return;
     }
-    queued.add(url.href);
-    queue.push({ url, kind, optional, external });
+    const item = { url, kind, optional, external };
+    if (external && options.external) {
+      item.sources = new Set();
+      if (source && kind !== "seed") item.sources.add(cleanUrl(source));
+    }
+    queued.set(url.href, item);
+    queue.push(item);
   }
   add(base.href, undefined, "homepage");
   for (const value of options.paths ?? []) {
@@ -223,7 +232,7 @@ export async function scanLive(start, options = {}, reader = liveReader(start, o
 
   for (const item of queue) {
     if (seen.has(item.url.href)) continue;
-    if (item.kind === "page" && coverage.pages >= maxPages) {
+    if (!item.external && item.kind === "page" && coverage.pages >= maxPages) {
       coverage.pageLimitSkipped += 1;
       continue;
     }
@@ -250,10 +259,14 @@ export async function scanLive(start, options = {}, reader = liveReader(start, o
       continue;
     }
     const file = item.url.origin === base.origin ? item.url.pathname : cleanUrl(item.url);
-    const emit = (level, code, message) => findings.push(remoteFinding(level, code, file, message, result));
+    const emit = (level, code, message) => {
+      const finding = remoteFinding(level, code, file, message, result);
+      if (item.sources) item.finding = finding;
+      findings.push(finding);
+    };
     if (result.reason) {
       const structural = /redirect (?:loop|limit|has no)/.test(result.reason);
-      emit(structural ? "error" : "warning", structural ? "live-redirect" : "live-unverified", result.reason);
+      emit(structural && !item.external ? "error" : "warning", structural ? "live-redirect" : "live-unverified", result.reason);
       continue;
     }
     if (result.status === 429 || result.status >= 500) {
@@ -264,6 +277,8 @@ export async function scanLive(start, options = {}, reader = liveReader(start, o
       if (!item.optional || ![404, 410].includes(result.status)) emit(item.external ? "warning" : "error", "live-resource-status", "The URL returned HTTP " + result.status + ".");
       continue;
     }
+    // External checks stop at the HTTP result, including allowed redirects.
+    if (options.external && (item.external || new URL(result.finalUrl).origin !== base.origin)) continue;
     if (isFallback(result, control) && item.url.origin === base.origin) {
       if (!item.optional) emit("warning", "live-soft-404", "The response matches the site's missing-page response.");
       continue;
@@ -307,7 +322,6 @@ export async function scanLive(start, options = {}, reader = liveReader(start, o
       if (/^(ar|fa|he|ur)(-|$)/i.test(details.lang ?? "") && details.dir?.toLowerCase() !== "rtl") {
         emit("warning", "live-rtl-dir", "The page language is right-to-left, but its direction is not rtl.");
       }
-      if (item.external && options.external) continue;
       const referenceBase = httpUrl(details.base ?? documentUrl, documentUrl) ?? documentUrl;
       for (const reference of details.references) {
         if (!reference.crawl) {
@@ -316,9 +330,9 @@ export async function scanLive(start, options = {}, reader = liveReader(start, o
         }
         const url = httpUrl(reference.value, referenceBase);
         if (url && base.protocol === "https:" && url.protocol === "http:") emit("warning", "live-mixed-content", "A reference on this HTTPS site uses HTTP.");
-        add(reference.value, referenceBase, reference.kind);
+        add(reference.value, referenceBase, reference.kind, false, documentUrl);
       }
-    } else if (result.contentType === "text/css" && (!item.external || !options.external)) {
+    } else if (result.contentType === "text/css") {
       for (const reference of cssReferences(result.body.toString("utf8"))) {
         const url = httpUrl(reference.value, documentUrl);
         if (url && base.protocol === "https:" && url.protocol === "http:") emit("warning", "live-mixed-content", "A stylesheet reference uses HTTP.");
@@ -333,6 +347,10 @@ export async function scanLive(start, options = {}, reader = liveReader(start, o
     }
   }
 
+  // Later pages may reference a URL that has already been checked.
+  for (const item of queue) {
+    if (item.finding && item.sources.size) item.finding.sources = [...item.sources];
+  }
   return buildReport("live", findings, {
     internalFiles,
     site: cleanUrl(base), pagesScanned: coverage.pages, filesScanned: responses.length,

@@ -86,6 +86,7 @@ export function formatAudit(report) {
       const evidence = finding.evidence ?? {};
       const source = evidence.status ? "HTTP " + evidence.status : evidence.source ?? "local";
       lines.push(finding.file + " [" + finding.code + "; " + source + "] " + finding.message);
+      for (const url of finding.sources ?? []) lines.push("  Linked from " + url);
       if (finding.code === "confirmed-exposure" || finding.code === "exposed-file") {
         lines.push("  Fix: Remove this file from the publish output or restrict public access on the server.");
       } else if (finding.code.startsWith("manifest-")) {

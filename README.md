@@ -129,6 +129,22 @@ For larger sites, raise the crawl limits to 100 pages and 400 HTTP requests:
 npx --yes github:Charismax99/Testro live https://example.com/ --max-pages 100 --max-requests 400
 ```
 
+### Check external links on approved sites
+
+External page checks are off by default. Replace both URLs with sites you
+have permission to check. Repeat `--allow-origin` for each additional origin.
+
+```bash
+npx --yes github:Charismax99/Testro live https://example.com/ --external --allow-origin https://docs.example.com
+```
+
+Testro checks each linked URL once per run, ignoring fragments such as
+`#intro`. It follows redirects only within the allowed origins and stops
+at the external response without crawling that site. External requests
+share the HTTP request budget. A missing link produces a warning with
+the referring pages under `Linked from` (`sources` in JSON). Reports omit
+query strings and fragments.
+
 ---
 
 <details>

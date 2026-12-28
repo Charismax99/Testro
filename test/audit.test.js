@@ -41,6 +41,36 @@ async function listen(t, routes) {
   return { url: "http://127.0.0.1:" + server.address().port, calls };
 }
 
+test("external links require opt-in, stay on allowed origins and report every referring page", async (t) => {
+  const outside = await listen(t, {});
+  const docs = await listen(t, {
+    "/ok": [200, "text/html", html('<a href="/nested">Nested</a>')],
+    "/away": [302, "text/plain", "", { Location: outside.url + "/blocked" }],
+  });
+  const link = '<a href="' + docs.url + '/missing?q=private';
+  const site = await listen(t, {
+    "/": [200, "text/html", html(link + '#a">A</a>' + link + '#b">B</a><a href="/more">More</a>'
+      + '<a href="' + docs.url + '/ok">OK</a><a href="' + docs.url + '/away">Redirect</a>'
+      + '<a href="' + outside.url + '/blocked">Blocked</a>')],
+    "/more": [200, "text/html", html('<base href="/assets/">' + link + '">C</a>')],
+  });
+  const allowOrigins = [docs.url];
+  await scanLive(site.url, { allowOrigins });
+  await scanLive(site.url, { external: true });
+  assert.equal(docs.calls.length, 0);
+  const report = await scanLive(site.url, { external: true, allowOrigins, maxPages: 2 });
+  assert.deepEqual(docs.calls.map((call) => call.path).sort(), ["/away", "/missing", "/ok"]);
+  assert.equal(outside.calls.length, 0);
+  assert.equal(report.pagesScanned, 2);
+  const broken = report.findings.find((f) => f.file === docs.url + "/missing");
+  assert.equal(broken.level, "warning");
+  assert.equal(broken.evidence.status, 404);
+  assert.deepEqual(broken.sources, [site.url + "/", site.url + "/more"]);
+  const text = formatAudit(report);
+  assert.ok(text.includes("Linked from " + site.url + "/more"));
+  assert.ok(!JSON.stringify(report).includes("private"));
+});
+
 test("project separates source and published files, records coverage, and redacts secret evidence", async (t) => {
   const secret = "ghp_" + "w".repeat(36);
   const root = await fixture(t, {
