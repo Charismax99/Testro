@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.3
+
+- Show each page that links to a broken external URL under Linked from
+  in text reports and in the `sources` field in JSON. Repeated links to
+  the same URL, including different fragments, share one check.
+- Keep opt-in external checks separate from the site page limit. They
+  use the shared HTTP request budget and stop at the external response.
+- Document how to use `--external` with `--allow-origin` in the README.
+  External page checks remain off by default.
+
 ## 0.4.2
 
 - Show a warning summary immediately below the result in live text reports.
