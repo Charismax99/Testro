@@ -166,8 +166,17 @@ async function probeInternalFiles(reader, control, findings, extraPaths = []) {
         access = "public";
       }
     }
+    // A generic success response is insufficient evidence of Git metadata.
+    const gitHead = file === "/.git/HEAD";
+    if (gitHead && access === "public" && (response.body.length > 1024
+      || !/^(?:ref: refs\/heads\/[^\s\x00-\x1f]+|[a-f0-9]{40}|[a-f0-9]{64})\r?\n?$/.test(response.body.toString("utf8")))) {
+      access = "unverified";
+    }
     results.push({ path: file, access, evidence: liveEvidence(response) });
-    if (access === "public") findings.push(remoteFinding("warning", "live-internal-file", file,
+    if (gitHead && access === "public") {
+      findings.push(remoteFinding("error", "git-content-public", file,
+        "The response contains Git HEAD metadata. Exclude .git from the publish output and restrict access.", response));
+    } else if (access === "public") findings.push(remoteFinding("warning", "live-internal-file", file,
       "A common internal-file path returned downloadable content. Review whether it should be public.", response));
     else if (access === "unverified" || access === "fallback") findings.push(remoteFinding("warning",
       "live-internal-unverified", file, "Could not establish internal-file access from this response.", response));

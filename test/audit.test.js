@@ -8,6 +8,7 @@ import test from "node:test";
 import { compareDeployment, verifyManifest } from "../src/deploy-checks.js";
 import { liveReader, scanLive } from "../src/live-checks.js";
 import { compareReports, scanProject } from "../src/project.js";
+import { scanSite, formatReport } from "../src/index.js";
 import { formatAudit } from "../src/audit-report.js";
 
 const digest = (value) => createHash("sha256").update(value).digest("hex");
@@ -69,6 +70,57 @@ test("external links require opt-in, stay on allowed origins and report every re
   const text = formatAudit(report);
   assert.ok(text.includes("Linked from " + site.url + "/more"));
   assert.ok(!JSON.stringify(report).includes("private"));
+});
+
+test("Git directory notices require a clear directory rule in the local publish folder", async (t) => {
+  const root = await fixture(t, { "index.html": html(), ".git/HEAD": "local only" });
+  for (const [rule, level] of [
+    ["", "warning"],
+    ["RewriteEngine On\nRewriteCond %{REQUEST_URI} test\nRewriteRule ^\\.git/ - [F]", "warning"],
+    ["RewriteEngine On\nRewriteRule ^\\.git/HEAD$ - [F]", "warning"],
+    ['<Files ".git">\nRequire all denied\n</Files>', "warning"],
+    ["RewriteEngine On\nRewriteRule ^\\.git(/|$) - [F,L]", "info"],
+    ["RedirectMatch 403 (^|/)\\.git(/|$)", "info"],
+    ["RedirectMatch 403 ^/\\.git/(HEAD|objects/.*)?$", "warning"],
+    ["RedirectMatch 403 ^/\\.git/.*$", "info"],
+    ["Redirect 403 /.git", "info"],
+  ]) {
+    await writeFile(path.join(root, ".htaccess"), rule);
+    const report = scanSite(root);
+    const git = report.findings.filter((f) => f.file === ".git");
+    assert.deepEqual(git.map((f) => f.level), [level], rule);
+    assert.ok(!report.findings.some((f) => f.file.startsWith(".git/")));
+    assert.match(formatReport(report), /Exclude \.git/);
+    assert.equal(report.warnings, level === "info" ? 0 : 1);
+    if (level === "info") {
+      assert.match(formatReport(report), /INFO \(1\)/);
+      assert.ok(!report.findings.some((f) => f.code === "exposed-git"));
+    }
+  }
+  assert.match(formatAudit(scanProject(root)), /INFO\n\.git/);
+});
+
+test("Git status distinguishes denied requests, ordinary responses and Git content", async (t) => {
+  const root = await fixture(t, { "index.html": html(), ".git/HEAD": "local only" });
+  const routes = { "/": [200, "text/html", html()], "/.git/HEAD": [403, "text/plain", "denied"] };
+  const site = await listen(t, routes);
+  const denied = await compareDeployment(root, site.url);
+  assert.match(formatAudit(denied), /HTTP 403 .*\.git\/HEAD/);
+  assert.equal(denied.findings.find((f) => f.file === ".git").level, "info");
+  assert.equal(denied.internalFiles.find((f) => f.path === "/.git/HEAD").access, "restricted");
+  for (const [body, level] of [["ordinary text", "warning"], ["ref: refs/heads/demo\n", "error"]]) {
+    routes["/.git/HEAD"] = [200, "text/plain", body];
+    const live = await scanLive(site.url);
+    assert.equal(live.findings.find((f) => f.file === "/.git/HEAD").level, level);
+    assert.equal(live.internalFiles.find((f) => f.path === "/.git/HEAD").access,
+      level === "error" ? "public" : "unverified");
+    assert.ok(!JSON.stringify(live).includes(body.trim()));
+    if (level === "error") {
+      assert.match(formatAudit(live), /ERRORS\n\/\.git\/HEAD/);
+      const compared = await compareDeployment(root, site.url);
+      assert.equal(compared.findings.filter((f) => f.file.endsWith(".git") || f.file.endsWith(".git/HEAD")).length, 1);
+    }
+  }
 });
 
 test("project separates source and published files, records coverage, and redacts secret evidence", async (t) => {

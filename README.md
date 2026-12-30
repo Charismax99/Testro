@@ -397,8 +397,13 @@ For a post-deploy comparison, run the action after the new site is live:
 
 - Exposed files in the publish folder: `.env` files, keys and certificates,
   files with sensitive names, database dumps and backups (errors); Markdown
-  files, source maps, and logs (warnings). A `.git` folder inside the
-  publish folder is flagged too.
+  files, source maps, and logs (warnings).
+- A local `.git` directory produces an informational notice when supported
+  `.htaccess` rules clearly deny the directory and a warning otherwise.
+  A direct HTTP 403 in a live check means the requested path was blocked.
+  It cannot establish whether the file exists or whether other paths are
+  protected. Testro treats a public response matching Git HEAD metadata
+  as an error. Always exclude `.git` from the publish output.
 - Blocked outbound domains and blocked terms.
 - Broken internal links, resolving extensionless URLs and directory
   `index.html` files.

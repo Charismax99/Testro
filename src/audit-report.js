@@ -65,23 +65,24 @@ export function formatAudit(report) {
     }
     lines.push("", "────────────────────────────────", "SCAN COVERAGE", "",
       "  Pages checked       " + report.pagesScanned,
-      "  Linked URLs checked " + report.filesScanned,
+      "  Linked URLs checked " + (report.responses?.length ?? report.filesScanned),
       "  Internal paths      " + report.internalFiles.length,
       "  HTTP requests       " + http.requests + " / " + http.maxRequests,
       "  Downloaded          " + (http.bytesRead / 1048576).toFixed(1) + " MiB",
       "  External skipped    " + http.externalSkipped,
       "  Limited requests    " + http.skipped,
       "  Crawl-limit skipped " + crawlSkipped,
+      ...(http.formActionsSkipped ? ["  Form actions skipped " + http.formActionsSkipped] : []),
       "", "  Internal checks cover common paths, configured additions, and paths discovered in site content.");
   }
   if (report.mode === "live" && crawlSkipped > 0) {
     lines.push("", "Crawl tip: Increase the page and request limits. Replace the URL and adjust the limits as needed:",
       "  npx --yes github:Charismax99/Testro live https://example.com/ --max-pages 100 --max-requests 400");
   }
-  for (const level of ["error", "warning"]) {
+  for (const level of ["error", "warning", "info"]) {
     const findings = report.findings.filter((finding) => finding.level === level && !groupedCodes.has(finding.code));
     if (!findings.length) continue;
-    lines.push("", level.toUpperCase() + "S");
+    lines.push("", level === "info" ? "INFO" : level.toUpperCase() + "S");
     for (const finding of findings) {
       const evidence = finding.evidence ?? {};
       const source = evidence.status ? "HTTP " + evidence.status : evidence.source ?? "local";

@@ -94,7 +94,7 @@ export function apacheAccess(root, filePaths) {
     return result;
   }
 
-  return (rel) => {
+  return (rel, { directory: isDirectory = false } = {}) => {
     const parts = rel.split("/");
     let result = "unrestricted";
     for (let depth = 0; depth < parts.length; depth += 1) {
@@ -106,6 +106,14 @@ export function apacheAccess(root, filePaths) {
         if (rule.kind === "prefix") return "/" + rel === rule.target || ("/" + rel).startsWith(rule.target.replace(/\/$/, "") + "/");
         const value = rule.kind === "name" ? path.posix.basename(rel)
           : rule.kind === "url" ? "/" + rel : parts.slice(depth).join("/");
+        if (isDirectory) {
+          // A filename rule or an exact match on the directory URL cannot cover its contents.
+          if (rule.kind === "name" || !rule.pattern) return false;
+          // Require a prefix match independent of the characters after the slash.
+          const prefix = rule.pattern.source.replaceAll("|$)", ")").replace(/\.\*\$$/, "");
+          if (prefix.includes("$") || /\\[bB]/.test(prefix)) return false;
+          return expression(prefix, rule.pattern.flags)?.test(value + "/") ?? false;
+        }
         return rule.pattern?.test(value);
       })) result = "blocked";
     }

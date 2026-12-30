@@ -62,7 +62,7 @@ function visibleText(html) {
   );
 }
 
-function walk(root, config, findings) {
+function walk(root, config, gitFolders) {
   const files = [];
   const ignored = new Set([...DEFAULT_IGNORE, ...(config.ignore ?? [])]);
 
@@ -73,12 +73,7 @@ function walk(root, config, findings) {
 
       if (entry.isDirectory()) {
         if (entry.name === ".git") {
-          findings.push({
-            level: "warning",
-            code: "exposed-git",
-            file: rel,
-            message: "A .git folder is inside the publish folder. Do not deploy this folder as-is.",
-          });
+          gitFolders.push(rel);
           continue;
         }
         if (!ignored.has(entry.name) && !ignored.has(rel)) visit(full);
@@ -201,7 +196,8 @@ export function scanSite(inputDir, options = {}) {
   // When the repository root is also the publish folder, untracked local
   // files (previews, screenshots, scratch work) never get pushed, so they
   // should not be reported as if they were about to go live.
-  const files = config.gitTracked ? trackedFiles(root, config) : walk(root, config, findings);
+  const gitFolders = [];
+  const files = config.gitTracked ? trackedFiles(root, config) : walk(root, config, gitFolders);
   const siteUrl = config.siteUrl ? parseUrl(config.siteUrl) : null;
   if (config.siteUrl && !siteUrl) throw new Error(`Invalid siteUrl in config: ${config.siteUrl}`);
 
@@ -213,6 +209,13 @@ export function scanSite(inputDir, options = {}) {
   const add = (level, code, file, message) => findings.push({ level, code, file, message });
 
   const access = apacheAccess(root, files.map((file) => file.rel));
+  for (const folder of gitFolders) {
+    const blocked = access(folder, { directory: true }) === "blocked";
+    add(blocked ? "info" : "warning", blocked ? "git-local-rule" : "exposed-git", folder,
+      (blocked ? "Local .htaccess rules deny access to this directory. Live access has not been verified."
+        : "This directory is in the publish folder. Local rules do not establish that access is blocked.")
+      + " Exclude .git from the publish output.");
+  }
   for (const file of files) {
     if (access(file.rel) === "blocked") continue;
     const rule = internalFile(file.rel);
@@ -407,7 +410,6 @@ export function scanSite(inputDir, options = {}) {
 
 const FIX_HINTS = {
   "exposed-file": "Remove it from the publish folder, or block it on the server.",
-  "exposed-git": "Do not deploy the repository folder as-is; publish only the built site files.",
   "blocked-domain": "Remove or replace this outbound link before publishing.",
   "blocked-term": "Remove this term from the page before publishing.",
   "broken-internal-link": "Fix the link target, or add the missing page.",
@@ -441,11 +443,12 @@ export function formatReport(report) {
   }
   lines.push(`Result: ${report.errors} error(s), ${report.warnings} warning(s) in ${report.pagesScanned} page(s).`);
   lines.push("Errors must be fixed before publishing. Warnings should be reviewed.");
-  for (const level of ["error", "warning"]) {
+  for (const level of ["error", "warning", "info"]) {
     const group = report.findings.filter((finding) => finding.level === level);
     if (group.length === 0) continue;
     lines.push("");
-    lines.push(level === "error" ? `ERRORS (${group.length})` : `WARNINGS (${group.length})`);
+    const label = level === "info" ? "INFO" : level.toUpperCase() + "S";
+    lines.push(`${label} (${group.length})`);
     lines.push(level === "error" ? "--------" : "----------");
     let currentFile = null;
     for (const finding of group) {

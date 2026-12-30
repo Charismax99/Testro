@@ -112,12 +112,21 @@ export async function compareDeployment(publishFolder, start, options = {}) {
 
   const manifestCheck = options.manifest ? await verifyManifest(reader, options.manifest, options.manifestQuery) : null;
   const live = await scanLive(start, options, reader, control);
-  const localOther = local.findings.filter((finding) => finding.code !== "exposed-file");
+  const gitHead = live.internalFiles.find((item) => item.path === "/.git/HEAD");
+  const gitError = live.findings.some((item) => item.code === "git-content-public");
+  const localOther = local.findings.filter((finding) => finding.code !== "exposed-file"
+    && !(gitError && finding.file === ".git")).map((finding) => {
+    if (finding.file !== ".git" || gitHead?.access !== "restricted" || gitHead.evidence.redirects.length) return finding;
+    return {
+      level: "info", code: "git-restricted", file: ".git", scope: "live", evidence: gitHead.evidence,
+      message: "Access to /.git/HEAD was denied. Other paths remain unverified. Exclude .git from the publish output.",
+    };
+  });
   const localCoverage = local.coverage;
   return buildReport("compare", [...localOther, ...findings, ...(manifestCheck?.findings ?? []), ...live.findings], {
     site: live.site, root: local.root, publishRoot: local.publishRoot,
     filesScanned: local.filesScanned, pagesScanned: live.pagesScanned,
     coverage: { ...localCoverage, live: live.coverage },
-    inventory: local.inventory, responses: live.responses, exposure, manifest: manifestCheck?.manifest ?? null,
+    inventory: local.inventory, internalFiles: live.internalFiles, responses: live.responses, exposure, manifest: manifestCheck?.manifest ?? null,
   });
 }
