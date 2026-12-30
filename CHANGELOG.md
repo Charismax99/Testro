@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.4
+
+- Report a local .git directory as information when supported .htaccess
+  rules clearly block it. Keep a warning for missing or partial protection.
+- Show direct access denials in comparison reports without claiming that
+  the entire directory is protected or that the requested file exists.
+- Treat public Git HEAD metadata as an error. A generic HTTP 200 response
+  alone does not confirm exposure. Keep .git out of the publish output.
+
 ## 0.4.3
 
 - Show each page that links to a broken external URL under Linked from
